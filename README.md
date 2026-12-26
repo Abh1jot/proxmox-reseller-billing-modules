@@ -44,7 +44,7 @@ Never share or configure Pterodactyl `ptla_` admin keys inside any billing modul
   - The host **emails the reseller** and sends a signed HMAC-SHA256 `vm.ip_assigned` webhook (no root password inside webhooks).
   - Bundled receivers automatically update the billing module service IP:
     - WHMCS: `modules/servers/proxmoxreseller/webhook.php`
-    - Paymenter v1: `POST /api/extensions/proxmox-reseller-bridge/v1/webhooks/ip-assigned`
+    - Paymenter v1 Server Extension: `POST /api/extensions/proxmox-reseller/v1/webhooks/ip-assigned` (or Bridge: `POST /api/extensions/proxmox-reseller-bridge/v1/webhooks/ip-assigned`)
     - Blesta: `components/modules/proxmox_reseller/webhook.php`
   - Clients can also click **Sync Assigned IP** (or reopen the service page to auto-sync).
   - End-client emails are sent **only on the Custom Panel Tier** via the **reseller's own custom-domain SMTP** — never the host panel's SMTP.

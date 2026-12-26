@@ -1,9 +1,31 @@
-# Paymenter v1 Reseller Extension & Credit Bridge
+# Paymenter v1 Server Extension & Credit Bridge
 
-Includes **both** halves needed for Paymenter v1 VPS reselling with **[PteroVirt (Proxmox Manager)](https://builtbybit.com/resources/pterovirt.146050/)** and its Reseller Addon:
+Includes **all three** components for Paymenter v1 VPS reselling with **[PteroVirt (Proxmox Manager)](https://builtbybit.com/resources/pterovirt.146050/)** and its Reseller Addon:
 
-1. **Host Credit Bridge (`CreditBridgeController.php`)** — HMAC-SHA256 signed API (`/api/extensions/proxmox-reseller-bridge/v1/credits/{balance,transactions}`) used by Proxmox Manager to verify currency-scoped balances and atomically debit/refund reseller credits.
-2. **Reseller Provisioning Client (`Services/ProxmoxResellerApiClient.php`)** — scoped `pmr_` API client for provisioning approved plans, syncing delayed IPs (`24 to 48 hours`), returning root credentials, and issuing SSO links strictly on the Custom Panel Tier.
+1. **Standalone Server Extension (`extensions/Servers/ProxmoxReseller/`)** — full Paymenter v1 `App\Classes\Extension\Server` extension for resellers! On every Paymenter product, the **Reseller VPS Plan** field is a **live dropdown menu (`select`)** populated exclusively from `GET /extensions/proxmox-manager-reseller/api/reseller/v1/plans` using that reseller account's scoped `pmr_` API key (showing only plans available on their account with specs & converted tier pricing).
+2. **Host Credit Bridge (`extensions/Others/ProxmoxResellerBridge/Http/Controllers/CreditBridgeController.php`)** — optional HMAC-SHA256 signed API (`/api/extensions/proxmox-reseller-bridge/v1/credits/{balance,transactions}`) used by Proxmox Manager to verify currency-scoped balances and atomically debit/refund reseller credits (Paymenter v1.2+ Admin API works without this!).
+3. **Reusable API Client (`extensions/Others/ProxmoxResellerBridge/Services/ProxmoxResellerApiClient.php`)** — optional PHP client for custom Paymenter automations.
+
+## Quick Setup — Paymenter v1 Server Extension (`extensions/Servers/ProxmoxReseller/`)
+
+1. Copy `extensions/Servers/ProxmoxReseller/` into `<paymenter>/extensions/Servers/ProxmoxReseller/`.
+2. Run `php artisan view:clear && php artisan route:clear && php artisan config:clear`.
+3. Go to **Paymenter Admin → Extensions → Servers → Proxmox Manager Reseller** and enable it.
+4. Enter:
+   - **Proxmox Manager Panel Hostname:** e.g. `panel.example.com`
+   - **Reseller API Key (`pmr_...`):** generated inside your **Reseller Hub → API & Webhooks** (never a `ptla_` admin key).
+   - **Webhook Signing Secret (optional):** matches your Reseller Hub outbound webhook secret (or set `PM_RESELLER_WEBHOOK_SECRET` in `.env`).
+5. Click **Save** — Paymenter validates connectivity against `GET /me`.
+6. Create or edit a Product in **Paymenter Admin → Products**, pick **Proxmox Manager Reseller** as the Server, and choose from the live dropdowns:
+   - **Reseller VPS Plan:** live dropdown loaded strictly from `/api/reseller/v1/plans` on your reseller account.
+   - **Billing Cycle:** `monthly`, `quarterly`, `semiannual`, `annual`, or `biennial`.
+   - **Integration Mode:** `auto` (detect from tier), `api_only` (direct IP & root password, no custom panel/SSO), or `custom_panel` (auto-create isolated tenant client + SSO button).
+   - **Enable Auto-Renew on Host Panel.**
+7. Point your **Reseller Hub → API & Webhooks** URL to:
+   ```
+   https://<your-paymenter>/api/extensions/proxmox-reseller/v1/webhooks/ip-assigned
+   ```
+   Signed HMAC-SHA256 `vm.ip_assigned` webhooks automatically update `pmr_ip` on the matching Paymenter service (supports both `properties` and legacy `service_properties` tables).
 
 ## Credit Sync Modes (Host Admin)
 

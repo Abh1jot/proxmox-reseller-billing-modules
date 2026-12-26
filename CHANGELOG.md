@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3 — 2026-12-26
+- **Paymenter v1 Server Extension (`paymenter/extensions/Servers/ProxmoxReseller/`):**
+  - Added full standalone Paymenter v1 **Server Extension** extending `App\Classes\Extension\Server` (`extensions/Servers/ProxmoxReseller/ProxmoxReseller.php`).
+  - Product configuration (`getProductConfig`) now presents a **live dropdown menu (`select`)** populated exclusively from `GET /api/reseller/v1/plans` using the reseller account's scoped `pmr_` API key (showing plan name, vCPU/RAM/Disk, and converted reseller tier price — no manual product ID typing required!).
+  - Full lifecycle hooks: `testConfig()`, `createServer()`, `suspendServer()`, `unsuspendServer()`, `terminateServer()`, `upgradeServer()` (plan resize), `getCheckoutConfig()` (hostname), `getActions()`, and `getView()` (`client.blade.php` with live IPv4/IPv6, root password, SSH command, 24–48h + support team pending banner, and optional Custom Panel SSO button).
+  - Supports `auto`, `api_only`, and `custom_panel` modes directly from a dropdown on the Paymenter product.
+  - Bundled standalone HMAC-SHA256 `vm.ip_assigned` webhook controller (`POST /api/extensions/proxmox-reseller/v1/webhooks/ip-assigned`) supporting both Paymenter `properties` and legacy `service_properties` tables plus `webhook_secret` config fallback.
+  - Kept `extensions/Others/ProxmoxResellerBridge/` intact for host-admin atomic credit syncing.
+
 ## 1.0.2 — 2026-12-26
 - **API-Only Mode & Custom Panel Mode across WHMCS, Paymenter v1, and Blesta:**
   - **WHMCS (`whmcs/`):** Added `Integration Mode` config option (`auto`, `api_only`, `custom_panel`), added `webhook.php` HMAC-SHA256 `vm.ip_assigned` receiver (±300s replay guard) to auto-update `dedicatedip`, and surfaced `ip_allocation_note` (24–48h + support team contact).
