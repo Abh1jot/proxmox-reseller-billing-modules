@@ -1,6 +1,6 @@
 # Paymenter v1 Reseller Extension & Credit Bridge
 
-Includes **both** halves needed for Paymenter v1 VPS reselling with the **Proxmox Manager Reseller Addon**:
+Includes **both** halves needed for Paymenter v1 VPS reselling with **[PteroVirt (Proxmox Manager)](https://builtbybit.com/resources/pterovirt.146050/)** and its Reseller Addon:
 
 1. **Host Credit Bridge (`CreditBridgeController.php`)** — HMAC-SHA256 signed API (`/api/extensions/proxmox-reseller-bridge/v1/credits/{balance,transactions}`) used by Proxmox Manager to verify currency-scoped balances and atomically debit/refund reseller credits.
 2. **Reseller Provisioning Client (`Services/ProxmoxResellerApiClient.php`)** — scoped `pmr_` API client for provisioning approved plans, syncing delayed IPs (`24 to 48 hours`), returning root credentials, and issuing SSO links strictly on the Custom Panel Tier.

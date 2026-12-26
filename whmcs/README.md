@@ -1,6 +1,6 @@
 # WHMCS Reseller Server Module
 
-Automated credit-backed VPS reselling module for **WHMCS** powered by the **Proxmox Manager Reseller API** (`pmr_`).
+Automated credit-backed VPS reselling module for **WHMCS** powered by **[PteroVirt (Proxmox Manager)](https://builtbybit.com/resources/pterovirt.146050/)** and its Reseller Addon (`pmr_` API).
 
 ## Installation
 

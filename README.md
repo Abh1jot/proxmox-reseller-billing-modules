@@ -1,6 +1,8 @@
 # Proxmox Manager — Reseller Billing Modules
 
-Official public billing panel modules for the **Proxmox Manager Reseller & White-Label Addon**:
+Official public billing panel modules for **[PteroVirt (Proxmox Manager)](https://builtbybit.com/resources/pterovirt.146050/)** and its **Reseller & White-Label Addon**.
+
+> **Main Extension:** [PteroVirt on BuiltByBit](https://builtbybit.com/resources/pterovirt.146050/) — these billing modules require PteroVirt (Proxmox Manager) with the Reseller & White-Label Addon installed and enabled.
 
 | Billing Panel | Folder | Release Archive |
 | --- | --- | --- |

@@ -4,8 +4,8 @@
     "description": "Credit-backed VPS reselling module for Blesta using the scoped pmr_ Proxmox Manager Reseller API (not Pterodactyl v2 /api/application/servers).",
     "authors": [
         {
-            "name": "Proxmox Manager",
-            "url": "https://github.com/Abh1jot/proxmox-reseller-billing-modules"
+            "name": "PteroVirt (Proxmox Manager)",
+            "url": "https://builtbybit.com/resources/pterovirt.146050/"
         }
     ],
     "module": {

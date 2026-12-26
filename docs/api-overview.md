@@ -1,6 +1,6 @@
 # Proxmox Manager Reseller API Overview
 
-All billing modules in this repository use the **scoped `pmr_` Reseller Automation API** (never Pterodactyl v2 `/api/application/servers` or `ptla_` keys).
+All billing modules in this repository connect to **[PteroVirt (Proxmox Manager)](https://builtbybit.com/resources/pterovirt.146050/)** (with the Reseller & White-Label Addon) using its **scoped `pmr_` Reseller Automation API** (never Pterodactyl v2 `/api/application/servers` or `ptla_` keys).
 
 ## Base URLs
 
