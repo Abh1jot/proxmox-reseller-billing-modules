@@ -270,6 +270,7 @@ class ProxmoxReseller extends Module
             'client_email' => $clientEmail,
             'client_name' => $clientName,
             'auto_create_client' => $clientEmail !== '',
+            'send_welcome_email' => $clientEmail !== '',
             'notify_client' => true,
             'external_id' => $externalId,
             'idempotency_key' => $idempotencyKey,
@@ -288,6 +289,7 @@ class ProxmoxReseller extends Module
                 $ipv4 = (string) ($data['primary_ipv4'] ?? $data['ip_address'] ?? '');
                 $username = (string) ($data['login_username'] ?? 'root');
                 $rootPassword = (string) ($data['root_password'] ?? '');
+                $customPanelEligible = ! empty($data['custom_panel_eligible']) ? '1' : '0';
 
                 return [
                     ['key' => 'pmr_vm_uuid', 'value' => $vmUuid, 'encrypted' => 0],
@@ -296,6 +298,7 @@ class ProxmoxReseller extends Module
                     ['key' => 'pmr_ip', 'value' => $ipv4, 'encrypted' => 0],
                     ['key' => 'pmr_username', 'value' => $username, 'encrypted' => 0],
                     ['key' => 'pmr_password', 'value' => $rootPassword, 'encrypted' => 1],
+                    ['key' => 'pmr_custom_panel_eligible', 'value' => $customPanelEligible, 'encrypted' => 0],
                 ];
             } catch (Throwable $e) {
                 $this->Input->setErrors(['api' => ['error' => $e->getMessage()]]);
@@ -321,6 +324,7 @@ class ProxmoxReseller extends Module
             ['key' => 'pmr_ip', 'value' => (string) ($fields->pmr_ip ?? ''), 'encrypted' => 0],
             ['key' => 'pmr_username', 'value' => (string) ($fields->pmr_username ?? 'root'), 'encrypted' => 0],
             ['key' => 'pmr_password', 'value' => (string) ($fields->pmr_password ?? ''), 'encrypted' => 1],
+            ['key' => 'pmr_custom_panel_eligible', 'value' => (string) ($fields->pmr_custom_panel_eligible ?? '0'), 'encrypted' => 0],
         ];
     }
 
@@ -421,8 +425,13 @@ class ProxmoxReseller extends Module
 
         if ($row && $uuid !== '') {
             try {
-                $creds = $this->apiCall($row, 'GET', '/vms/'.rawurlencode($uuid).'/credentials');
-                $data = is_array($creds['data'] ?? null) ? $creds['data'] : [];
+                try {
+                    $creds = $this->apiCall($row, 'GET', '/vms/'.rawurlencode($uuid).'/credentials');
+                    $data = is_array($creds['data'] ?? null) ? $creds['data'] : [];
+                } catch (Throwable) {
+                    $vm = $this->apiCall($row, 'GET', '/vms/'.rawurlencode($uuid));
+                    $data = is_array($vm['data'] ?? null) ? $vm['data'] : [];
+                }
                 $info['status'] = (string) ($data['status'] ?? 'unknown');
                 $info['hostname'] = (string) ($data['hostname'] ?? $info['hostname']);
                 $info['ip_address'] = (string) ($data['primary_ipv4'] ?? $data['ip_address'] ?? '');
@@ -481,6 +490,20 @@ class ProxmoxReseller extends Module
                         $message = Language::_('ProxmoxReseller.error.ip_pending', true);
                     } else {
                         $message = 'Assigned IP address: '.$ip;
+                        if (class_exists('Services') && ! empty($service->id)) {
+                            try {
+                                Loader::loadModels($this, ['Services']);
+                                $this->Services->edit((int) $service->id, [
+                                    'use_module' => 'false',
+                                    'pmr_ip' => $ip,
+                                    'pmr_username' => (string) ($data['login_username'] ?? ($fields->pmr_username ?? 'root')),
+                                    'pmr_password' => (string) ($data['root_password'] ?? ($fields->pmr_password ?? '')),
+                                    'pmr_custom_panel_eligible' => ! empty($data['custom_panel_eligible']) ? '1' : '0',
+                                ], true);
+                            } catch (Throwable) {
+                                // Non-fatal: live credentials are still displayed on Manage tab.
+                            }
+                        }
                     }
                 }
             } catch (Throwable $e) {

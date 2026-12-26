@@ -1,12 +1,15 @@
 # Proxmox Manager — VPS Reseller Integration for Paymenter v1
 
-This package provides both halves of Paymenter v1 integration:
-1. **HMAC-SHA256 Signed Credit Bridge API** (`/api/extensions/proxmox-reseller-bridge/v1/credits/{balance,transactions}`) used by Proxmox Manager to check live `credits` balances (currency-scoped) and atomically debit/refund reseller credits before provisioning.
+> **Easiest Credit Sync Option (No Bridge Required):**
+> On Paymenter **v1.2+**, you do **not** need to install `ProxmoxResellerBridge` just to sync credits! Simply create a Paymenter **Admin API Key** (`admin.credits` view/create/update + `admin.users` view) and paste it into **Pterodactyl Admin → Reseller Addon → Custom Domains, TLS & Billing Setup → Billing Providers → Paymenter v1 Live Credits** (leave **Bridge HMAC Secret** blank).
+
+This package provides both halves for advanced Paymenter v1 setups:
+1. **HMAC-SHA256 Signed Credit Bridge Extension** (`ProxmoxResellerBridge.php` + `/api/extensions/proxmox-reseller-bridge/v1/credits/{balance,transactions}`) using atomic DB row locking (`debit`, `refund`, `topup`).
 2. **Reseller API Provisioning Client** (`Services/ProxmoxResellerApiClient.php`) calling the scoped `pmr_` Reseller API (`/extensions/proxmox-manager-reseller/api/reseller/v1/*`) — **not** Pterodactyl v2 `/api/application/servers`.
 
-## Part 1: Host Admin Credit Bridge Setup
-1. Copy `integrations/paymenter-proxmox-reseller` into `extensions/Others/ProxmoxResellerBridge` inside your Paymenter v1 root.
-2. Enable it in **Paymenter Admin → Extensions**.
+## Part 1: Host Admin Credit Bridge Setup (Optional — Atomic HMAC Mode)
+1. Copy `integrations/paymenter-proxmox-reseller` into `extensions/Others/ProxmoxResellerBridge` inside your Paymenter v1 root (make sure `ProxmoxResellerBridge.php` is present so Paymenter boots `routes/api.php`).
+2. Enable **Proxmox Reseller Bridge** in **Paymenter Admin → Extensions** and run `php artisan route:clear && php artisan config:clear`.
 3. Define `config/proxmox_reseller_bridge.php` (recommended when using `php artisan config:cache`):
    ```php
    <?php
@@ -15,7 +18,7 @@ This package provides both halves of Paymenter v1 integration:
        'hmac_secret' => env('PM_BRIDGE_HMAC_SECRET', ''),
    ];
    ```
-   Set matching `PM_BRIDGE_API_KEY` and `PM_BRIDGE_HMAC_SECRET` in Paymenter `.env`, and enter the exact same values in **Pterodactyl Admin → Reseller Addon → Custom Domains & TLS**.
+   Set matching `PM_BRIDGE_API_KEY` and `PM_BRIDGE_HMAC_SECRET` in Paymenter `.env`, switch **Paymenter Integration Mode** to **ProxmoxResellerBridge Extension** in Pterodactyl Admin, and click **Test Paymenter Connection**.
 4. Map each Paymenter Product's `paymenter_product_id` to the matching approved plan under **Reseller Addon → Plans & Tiers**.
 
 ## Part 2: Reseller Provisioning & Client View

@@ -2,9 +2,14 @@
     <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
         <strong>VPS Management</strong>
         {if !$error && $status}
-            <span class="label label-{if $status == 'running'}success{elseif $status == 'suspended'}danger{else}default{/if}" style="text-transform:uppercase;">
-                {$status|escape:'html'}
-            </span>
+            <div style="display:flex;gap:6px;align-items:center;">
+                <span class="label label-{if $custom_panel_eligible}primary{else}default{/if}">
+                    {if $custom_panel_eligible}Custom Panel Tier{else}Standard Reseller Tier{/if}
+                </span>
+                <span class="label label-{if $status == 'running'}success{elseif $status == 'suspended'}danger{else}default{/if}" style="text-transform:uppercase;">
+                    {$status|escape:'html'}
+                </span>
+            </div>
         {/if}
     </div>
     <div class="panel-body">

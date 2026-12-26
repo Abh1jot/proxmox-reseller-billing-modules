@@ -191,6 +191,7 @@ function proxmoxreseller_CreateAccount(array $params): string
             'client_email' => (string) ($params['clientsdetails']['email'] ?? ''),
             'client_name' => trim(((string) ($params['clientsdetails']['firstname'] ?? '')).' '.((string) ($params['clientsdetails']['lastname'] ?? ''))),
             'auto_create_client' => ! empty($params['clientsdetails']['email']),
+            'send_welcome_email' => ! empty($params['clientsdetails']['email']),
             'notify_client' => true,
             'external_id' => 'whmcs-'.$serviceId,
             'idempotency_key' => 'whmcs-create-'.$serviceId,
@@ -205,7 +206,7 @@ function proxmoxreseller_CreateAccount(array $params): string
         $username = (string) ($data['login_username'] ?? 'root');
         $rootPassword = (string) ($data['root_password'] ?? '');
 
-        if ($vmUuid !== '') {
+        if ($ipv4 !== '') {
             $update = [
                 'serviceid' => $serviceId,
                 'dedicatedip' => $ipv4,
@@ -217,6 +218,17 @@ function proxmoxreseller_CreateAccount(array $params): string
             if (function_exists('localAPI')) {
                 localAPI('UpdateClientProduct', $update);
             }
+        } elseif ($vmUuid !== '' && function_exists('localAPI')) {
+            $update = [
+                'serviceid' => $serviceId,
+                'username' => $username,
+            ];
+            if ($rootPassword !== '' && function_exists('encrypt')) {
+                $update['password'] = encrypt($rootPassword);
+            }
+            localAPI('UpdateClientProduct', $update);
+        }
+        if ($vmUuid !== '') {
             proxmoxreseller_saveVmUuidCustomField($productId, $serviceId, $vmUuid);
         }
 

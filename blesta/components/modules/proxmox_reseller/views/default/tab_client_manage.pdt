@@ -1,4 +1,11 @@
-<h4>VPS Access &amp; Details</h4>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <h4 style="margin:0;">VPS Access &amp; Details</h4>
+    <?php if (empty($error)): ?>
+        <span class="label <?php echo ! empty($info->custom_panel_eligible) ? 'label-primary' : 'label-default'; ?>">
+            <?php echo ! empty($info->custom_panel_eligible) ? 'Custom Panel Tier' : 'Standard Reseller Tier'; ?>
+        </span>
+    <?php endif; ?>
+</div>
 <?php if (! empty($error)): ?>
     <div class="alert alert-danger"><?php echo $this->Html->safe($error); ?></div>
 <?php else: ?>

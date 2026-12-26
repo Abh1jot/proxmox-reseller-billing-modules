@@ -5,6 +5,18 @@ Includes **both** halves needed for Paymenter v1 VPS reselling with **[PteroVirt
 1. **Host Credit Bridge (`CreditBridgeController.php`)** — HMAC-SHA256 signed API (`/api/extensions/proxmox-reseller-bridge/v1/credits/{balance,transactions}`) used by Proxmox Manager to verify currency-scoped balances and atomically debit/refund reseller credits.
 2. **Reseller Provisioning Client (`Services/ProxmoxResellerApiClient.php`)** — scoped `pmr_` API client for provisioning approved plans, syncing delayed IPs (`24 to 48 hours`), returning root credentials, and issuing SSO links strictly on the Custom Panel Tier.
 
+## Credit Sync Modes (Host Admin)
+
+1. **Built-in Paymenter v1.2+ Admin API (Recommended — No Bridge Needed):**
+   Create a Paymenter **Admin API Key** (`admin.credits` view/create/update + `admin.users` view) and enter it in **Pterodactyl Admin → Reseller Addon → Custom Domains, TLS & Billing Setup → Billing Providers → Paymenter v1 Live Credits**. Leave **Bridge HMAC Secret** blank.
+2. **Optional `ProxmoxResellerBridge` Extension (Atomic DB Lock + HMAC-SHA256):**
+   Copy `extensions/Others/ProxmoxResellerBridge/` (including `ProxmoxResellerBridge.php`, which boots `routes/api.php`) into `<paymenter>/extensions/Others/ProxmoxResellerBridge/`, configure `PM_BRIDGE_API_KEY` and `PM_BRIDGE_HMAC_SECRET`, run `php artisan route:clear && php artisan config:clear`, and enable **Proxmox Reseller Bridge** in **Paymenter Admin → Extensions**.
+
+## Tier Support (Standard vs Custom Panel)
+
+- **Standard (Non-Custom-Panel) Tier:** `createVm()` works even without `clients:manage` scope (the host API skips isolated tenant client creation cleanly). `buildServiceView()` returns `custom_panel_eligible: false`, `tier_label: "Standard Reseller Tier"`, IP/root password/SSH command, and `sso_url: null`.
+- **Custom Panel Tier:** Automatically creates/assigns the isolated end-client in the reseller's tenant DB, sends welcome/delayed-IP emails via the reseller's own SMTP, and populates `sso_url` with a single-use `https://` login link to their branded control panel.
+
 ## Installation
 
 1. Copy `extensions/Others/ProxmoxResellerBridge/` into your Paymenter v1 root:

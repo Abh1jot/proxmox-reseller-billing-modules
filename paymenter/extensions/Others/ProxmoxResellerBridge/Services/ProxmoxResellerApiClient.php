@@ -59,6 +59,7 @@ final class ProxmoxResellerApiClient
             'client_email' => (string) ($params['client_email'] ?? ''),
             'client_name' => (string) ($params['client_name'] ?? ''),
             'auto_create_client' => ! empty($params['client_email']),
+            'send_welcome_email' => ! empty($params['client_email']),
             'notify_client' => true,
             'external_id' => (string) ($params['external_id'] ?? ''),
             'idempotency_key' => (string) ($params['idempotency_key'] ?? ''),
@@ -113,6 +114,12 @@ final class ProxmoxResellerApiClient
     }
 
     /** @return array<string, mixed> */
+    public function resize(string $vmUuid, array $planSelector): array
+    {
+        return $this->request('POST', '/vms/'.rawurlencode($vmUuid).'/resize', $planSelector);
+    }
+
+    /** @return array<string, mixed> */
     public function terminate(string $vmUuid): array
     {
         return $this->request('DELETE', '/vms/'.rawurlencode($vmUuid));
@@ -146,8 +153,14 @@ final class ProxmoxResellerApiClient
      */
     public function buildServiceView(string $vmUuid): array
     {
-        $creds = $this->getCredentials($vmUuid);
-        $data = is_array($creds['data'] ?? null) ? $creds['data'] : [];
+        $data = [];
+        try {
+            $creds = $this->getCredentials($vmUuid);
+            $data = is_array($creds['data'] ?? null) ? $creds['data'] : [];
+        } catch (RuntimeException) {
+            $vm = $this->getVm($vmUuid);
+            $data = is_array($vm['data'] ?? null) ? $vm['data'] : [];
+        }
         $ip = (string) ($data['primary_ipv4'] ?? $data['ip_address'] ?? '');
         $eligible = ! empty($data['custom_panel_eligible']);
 
@@ -174,6 +187,8 @@ final class ProxmoxResellerApiClient
             'root_password' => $data['root_password'] ?? null,
             'ssh_command' => $data['ssh_command'] ?? ($ip !== '' ? 'ssh '.($data['login_username'] ?? 'root').'@'.$ip : null),
             'custom_panel_eligible' => $eligible,
+            'tier_label' => $eligible ? 'Custom Panel Tier' : 'Standard Reseller Tier',
+            'portal_url' => $eligible ? ($data['portal_url'] ?? null) : null,
             'sso_url' => $ssoUrl,
         ];
     }

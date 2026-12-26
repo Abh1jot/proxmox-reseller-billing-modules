@@ -34,7 +34,7 @@ final class CreditBridgeController
         $currency = strtoupper(trim((string) $request->query('currency', '')));
         $creditQuery = DB::table('credits')->where('user_id', $clientId);
         if ($currency !== '') {
-            $creditQuery->where('currency_code', $currency);
+            $creditQuery->whereRaw('UPPER(currency_code) = ?', [$currency]);
         }
         $credit = $creditQuery->orderByDesc('id')->first();
         $amountCents = $credit ? (int) round(((float) $credit->amount) * 100) : 0;
@@ -57,7 +57,7 @@ final class CreditBridgeController
             'user_id' => ['nullable', 'integer', 'min:1'],
             'client_id' => ['nullable', 'integer', 'min:1'],
             'email' => ['nullable', 'email', 'max:191'],
-            'type' => ['required', 'in:debit,refund'],
+            'type' => ['required', 'in:debit,refund,topup'],
             'amount_cents' => ['required', 'integer', 'min:1'],
             'currency' => ['sometimes', 'string', 'size:3'],
             'description' => ['required', 'string', 'max:255'],
@@ -83,7 +83,11 @@ final class CreditBridgeController
             }
 
             return DB::transaction(static function () use ($validated, $clientId, $currency, $cacheKey): JsonResponse {
-                $credit = DB::table('credits')->where('user_id', $clientId)->where('currency_code', $currency)->lockForUpdate()->first();
+                $credit = DB::table('credits')
+                    ->where('user_id', $clientId)
+                    ->whereRaw('UPPER(currency_code) = ?', [$currency])
+                    ->lockForUpdate()
+                    ->first();
                 $beforeCents = $credit ? (int) round(((float) $credit->amount) * 100) : 0;
                 $deltaCents = (int) $validated['amount_cents'];
 
