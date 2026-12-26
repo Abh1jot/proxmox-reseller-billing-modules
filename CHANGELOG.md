@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 — 2026-12-26
+- **API-Only Mode & Custom Panel Mode across WHMCS, Paymenter v1, and Blesta:**
+  - **WHMCS (`whmcs/`):** Added `Integration Mode` config option (`auto`, `api_only`, `custom_panel`), added `webhook.php` HMAC-SHA256 `vm.ip_assigned` receiver (±300s replay guard) to auto-update `dedicatedip`, and surfaced `ip_allocation_note` (24–48h + support team contact).
+  - **Paymenter v1 (`paymenter/`):** Added `mode` parameter + `createVmApiOnly()` helper to `ProxmoxResellerApiClient`, added `WebhookController` (`POST /api/extensions/proxmox-reseller-bridge/v1/webhooks/ip-assigned`) to auto-update `service_properties`, and unified `ip_allocation_note` (24–48h + support team contact).
+  - **Blesta (`blesta/`):** Added `Integration Mode` package field (`auto`, `api_only`, `custom_panel`), added `webhook.php` HMAC-SHA256 `vm.ip_assigned` receiver to auto-update `service_fields.pmr_ip`, and unified 24–48h + support team contact notice.
+
 ## 1.0.1 — 2026-12-26
 - **Paymenter v1 (`paymenter/`):**
   - Added missing `ProxmoxResellerBridge.php` extension class so Paymenter v1 properly boots `routes/api.php`.

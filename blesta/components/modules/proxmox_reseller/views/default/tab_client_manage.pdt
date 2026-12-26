@@ -11,8 +11,9 @@
 <?php else: ?>
     <?php if (empty($info->ip_address)): ?>
         <div class="alert alert-warning">
-            <strong>IP Allocation Pending:</strong> IP allocation could take up to <strong>24 to 48 hours</strong>.
-            Refresh this page or use the <em>Power &amp; Sync IP</em> tab once assigned.
+            <strong>IP Allocation Pending:</strong>
+            <?php echo $this->Html->safe($info->ip_allocation_note ?? 'IP address is pending manual assignment and will be assigned within 24–48 hours. If it is not assigned after 48 hours, please contact the support team.'); ?>
+            <div style="margin-top:4px;font-size:12px;">Refresh this page or use the <em>Power &amp; Sync IP</em> tab once assigned (automatic webhook updates are also supported).</div>
         </div>
     <?php endif; ?>
 

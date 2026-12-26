@@ -18,8 +18,13 @@
         {else}
             {if !$ip_address}
                 <div class="alert alert-warning">
-                    <strong>IP Allocation Pending:</strong> IP allocation could take up to <strong>24 to 48 hours</strong>.
-                    You will be notified once assigned — click <em>Sync Assigned IP</em> below or refresh this page later.
+                    <strong>IP Allocation Pending:</strong>
+                    {if $ip_allocation_note}
+                        {$ip_allocation_note|escape:'html'}
+                    {else}
+                        IP address is pending manual assignment and will be assigned within <strong>24–48 hours</strong>. If it is not assigned after 48 hours, please contact the support team.
+                    {/if}
+                    <div style="margin-top:4px;font-size:12px;">Click <em>Sync Assigned IP</em> below or reopen this page later — automatic webhook updates are also supported.</div>
                 </div>
             {/if}
 

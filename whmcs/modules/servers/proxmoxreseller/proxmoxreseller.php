@@ -44,6 +44,12 @@ function proxmoxreseller_ConfigOptions(): array
             'Type' => 'yesno',
             'Description' => 'Enable automatic renewal against WHMCS credit balance',
         ],
+        'Integration Mode' => [
+            'Type' => 'dropdown',
+            'Options' => 'auto,api_only,custom_panel',
+            'Default' => 'auto',
+            'Description' => 'api_only = direct WHMCS IP/root-password reselling (no custom panel). custom_panel = auto-create tenant client + SSO link. auto = detect from reseller tier.',
+        ],
     ];
 }
 
@@ -179,6 +185,8 @@ function proxmoxreseller_CreateAccount(array $params): string
     try {
         $cycle = strtolower(trim((string) ($params['configoption2'] ?: 'monthly')));
         $autoRenew = ! empty($params['configoption3']);
+        $mode = strtolower(trim((string) ($params['configoption4'] ?? 'auto')));
+        $isApiOnly = $mode === 'api_only';
         $serviceId = (int) ($params['serviceid'] ?? 0);
         $productId = (int) ($params['pid'] ?? 0);
         $domain = trim((string) ($params['domain'] ?? ''));
@@ -188,15 +196,18 @@ function proxmoxreseller_CreateAccount(array $params): string
             'billing_cycle' => $cycle,
             'name' => $vmName,
             'hostname' => $vmName,
-            'client_email' => (string) ($params['clientsdetails']['email'] ?? ''),
-            'client_name' => trim(((string) ($params['clientsdetails']['firstname'] ?? '')).' '.((string) ($params['clientsdetails']['lastname'] ?? ''))),
-            'auto_create_client' => ! empty($params['clientsdetails']['email']),
-            'send_welcome_email' => ! empty($params['clientsdetails']['email']),
-            'notify_client' => true,
             'external_id' => 'whmcs-'.$serviceId,
             'idempotency_key' => 'whmcs-create-'.$serviceId,
             'auto_renew' => $autoRenew,
         ]);
+        if (! $isApiOnly) {
+            $clientEmail = (string) ($params['clientsdetails']['email'] ?? '');
+            $payload['client_email'] = $clientEmail;
+            $payload['client_name'] = trim(((string) ($params['clientsdetails']['firstname'] ?? '')).' '.((string) ($params['clientsdetails']['lastname'] ?? '')));
+            $payload['auto_create_client'] = $clientEmail !== '';
+            $payload['send_welcome_email'] = $clientEmail !== '';
+            $payload['notify_client'] = true;
+        }
 
         $res = proxmoxreseller_apiCall($params, 'POST', '/vms', $payload);
         $data = is_array($res['data'] ?? null) ? $res['data'] : [];
@@ -347,7 +358,11 @@ function proxmoxreseller_SyncIp(array $params): string
         $rootPassword = (string) ($data['root_password'] ?? '');
 
         if ($ipv4 === '') {
-            return 'IP allocation is still pending. IP allocation could take up to 24 to 48 hours.';
+            $note = trim((string) ($data['ip_allocation_note'] ?? ''));
+
+            return $note !== ''
+                ? $note
+                : 'IP address is pending manual assignment and will be assigned within 24–48 hours. If it is not assigned after 48 hours, please contact the support team.';
         }
 
         $update = [
@@ -388,10 +403,12 @@ function proxmoxreseller_ClientArea(array $params): array
         $ipv6 = (string) ($credData['primary_ipv6'] ?? $vmData['primary_ipv6'] ?? '');
         $ipStatus = (string) ($credData['ip_allocation_status'] ?? $vmData['ip_allocation_status'] ?? ($ipv4 !== '' ? 'assigned' : 'pending_manual'));
         $waitHours = $credData['ip_allocation_wait_hours'] ?? $vmData['ip_allocation_wait_hours'] ?? 48;
+        $ipNote = (string) ($credData['ip_allocation_note'] ?? $vmData['ip_allocation_note'] ?? ($ipv4 === '' ? 'IP address is pending manual assignment and will be assigned within 24–48 hours. If it is not assigned after 48 hours, please contact the support team.' : ''));
         $username = (string) ($credData['login_username'] ?? $vmData['login_username'] ?? 'root');
         $rootPassword = (string) ($credData['root_password'] ?? ($params['password'] ?? ''));
         $sshCommand = (string) ($credData['ssh_command'] ?? ($ipv4 !== '' ? "ssh {$username}@{$ipv4}" : ''));
-        $customPanelEligible = (bool) ($credData['custom_panel_eligible'] ?? $vmData['custom_panel_eligible'] ?? false);
+        $mode = strtolower(trim((string) ($params['configoption4'] ?? 'auto')));
+        $customPanelEligible = $mode !== 'api_only' && (bool) ($credData['custom_panel_eligible'] ?? $vmData['custom_panel_eligible'] ?? false);
 
         // Auto-populate WHMCS dedicatedip & encrypted password once available
         $existingIp = trim((string) ($params['model']->dedicatedIp ?? $params['dedicatedip'] ?? ''));
@@ -435,6 +452,7 @@ function proxmoxreseller_ClientArea(array $params): array
                 'ipv6_address' => $ipv6,
                 'ip_allocation_status' => $ipStatus,
                 'ip_allocation_wait_hours' => $waitHours,
+                'ip_allocation_note' => $ipNote,
                 'login_username' => $username,
                 'root_password' => $rootPassword,
                 'ssh_command' => $sshCommand,

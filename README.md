@@ -37,12 +37,16 @@ Never share or configure Pterodactyl `ptla_` admin keys inside any billing modul
 
 - **Approved Plans Only:** Resellers can only provision the exact plans selected and configured by the host administrator (matched via `plan_slug`, `plan_uuid`, `whmcs_product_id`, or `paymenter_product_id`).
 - **Credit Protection (`HTTP 402`):** Orders check live reseller credit balance before provisioning. Insufficient credit cancels the order and displays a direct add-funds link; failed Proxmox provisions auto-refund credits.
-- **Normal Tier vs Custom Panel Tier:**
-  - **Normal Reseller Tier:** Clients view their **IPv4/IPv6, username, masked root password, SSH command, and power controls** directly inside their billing service page. Custom panel SSO is hidden/blocked (`403`).
-  - **Custom Panel Tier:** Qualifying resellers' clients also get an **Open VPS Control Panel (SSO)** button launching the reseller's white-label custom-domain portal.
-- **Delayed IP Allocation (24–48 Hours):** When an IP is not assigned immediately, service pages clearly display: *"IP allocation could take up to 24 to 48 hours."* Once assigned:
-  - The host **emails the reseller** and sends a signed `vm.ip_assigned` webhook (no root password inside webhooks).
-  - Clients can click **Sync Assigned IP** (or reopen the service page to auto-sync).
+- **Two Supported Modes Across All Modules (API-Only & Custom Panel Tier):**
+  - **API-Only Mode (`mode: api_only`, No Custom Panel):** Resell VPS directly inside WHMCS, Paymenter, Blesta, or a custom site without a custom white-label domain or `clients:manage` scope. Provisioning returns IPv4/IPv6, `login_username`, `root_password`, and `ssh_command` straight to the billing service page. Custom panel SSO is hidden.
+  - **Custom Panel Tier (`mode: custom_panel` or `auto`):** Auto-creates isolated end-client accounts in the reseller's tenant DB, sends welcome/reset/IP/suspension emails via the reseller's own custom SMTP, and adds an **Open VPS Control Panel (SSO)** button launching their branded custom-domain portal.
+- **Delayed IP Allocation (24–48 Hours) & Automatic Webhook IP Sync (`v1.0.2`):** When an IP is on manual assignment, the first API response sets `ip_allocation_status: "pending_manual"` and `ip_allocation_note` stating: *"IP address is pending manual assignment and will be assigned within 24–48 hours. If it is not assigned after 48 hours, please contact the support team."* Once assigned:
+  - The host **emails the reseller** and sends a signed HMAC-SHA256 `vm.ip_assigned` webhook (no root password inside webhooks).
+  - Bundled receivers automatically update the billing module service IP:
+    - WHMCS: `modules/servers/proxmoxreseller/webhook.php`
+    - Paymenter v1: `POST /api/extensions/proxmox-reseller-bridge/v1/webhooks/ip-assigned`
+    - Blesta: `components/modules/proxmox_reseller/webhook.php`
+  - Clients can also click **Sync Assigned IP** (or reopen the service page to auto-sync).
   - End-client emails are sent **only on the Custom Panel Tier** via the **reseller's own custom-domain SMTP** — never the host panel's SMTP.
 
 ---

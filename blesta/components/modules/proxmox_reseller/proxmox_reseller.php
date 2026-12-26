@@ -175,6 +175,21 @@ class ProxmoxReseller extends Module
         );
         $fields->setField($cycleLabel);
 
+        $modeLabel = $fields->label(Language::_('ProxmoxReseller.package_fields.mode', true), 'pmr_mode');
+        $modeLabel->attach(
+            $fields->fieldSelect(
+                'meta[mode]',
+                [
+                    'auto' => 'Auto (detect from reseller tier)',
+                    'api_only' => 'API-Only (no custom panel / SSO)',
+                    'custom_panel' => 'Custom Panel Tier (client auto-create + SSO)',
+                ],
+                $this->Html->ifSet($vars->meta['mode'], 'auto'),
+                ['id' => 'pmr_mode']
+            )
+        );
+        $fields->setField($modeLabel);
+
         return $fields;
     }
 
@@ -185,6 +200,7 @@ class ProxmoxReseller extends Module
         if ($this->Input->validates($vars)) {
             $meta[] = ['key' => 'plan', 'value' => trim((string) ($vars['meta']['plan'] ?? '')), 'encrypted' => 0];
             $meta[] = ['key' => 'billing_cycle', 'value' => (string) ($vars['meta']['billing_cycle'] ?? 'monthly'), 'encrypted' => 0];
+            $meta[] = ['key' => 'mode', 'value' => (string) ($vars['meta']['mode'] ?? 'auto'), 'encrypted' => 0];
         }
 
         return $meta;
@@ -263,18 +279,23 @@ class ProxmoxReseller extends Module
             }
         }
 
+        $mode = strtolower(trim((string) ($package->meta->mode ?? 'auto')));
+        $isApiOnly = $mode === 'api_only';
+
         $payload = [
             'billing_cycle' => $cycle,
             'name' => $hostname,
             'hostname' => $hostname,
-            'client_email' => $clientEmail,
-            'client_name' => $clientName,
-            'auto_create_client' => $clientEmail !== '',
-            'send_welcome_email' => $clientEmail !== '',
-            'notify_client' => true,
             'external_id' => $externalId,
             'idempotency_key' => $idempotencyKey,
         ];
+        if (! $isApiOnly) {
+            $payload['client_email'] = $clientEmail;
+            $payload['client_name'] = $clientName;
+            $payload['auto_create_client'] = $clientEmail !== '';
+            $payload['send_welcome_email'] = $clientEmail !== '';
+            $payload['notify_client'] = true;
+        }
         if (preg_match('/^[a-f0-9-]{36}\z/i', $plan) === 1) {
             $payload['plan_uuid'] = $plan;
         } else {
@@ -439,7 +460,9 @@ class ProxmoxReseller extends Module
                 $info['login_username'] = (string) ($data['login_username'] ?? 'root');
                 $info['root_password'] = (string) ($data['root_password'] ?? $info['root_password']);
                 $info['ssh_command'] = (string) ($data['ssh_command'] ?? ($info['ip_address'] !== '' ? 'ssh '.$info['login_username'].'@'.$info['ip_address'] : ''));
-                $info['custom_panel_eligible'] = ! empty($data['custom_panel_eligible']);
+                $info['ip_allocation_note'] = (string) ($data['ip_allocation_note'] ?? ($info['ip_address'] === '' ? Language::_('ProxmoxReseller.error.ip_pending', true) : ''));
+                $mode = strtolower(trim((string) ($package->meta->mode ?? 'auto')));
+                $info['custom_panel_eligible'] = $mode !== 'api_only' && ! empty($data['custom_panel_eligible']);
 
                 if ($info['custom_panel_eligible']) {
                     try {

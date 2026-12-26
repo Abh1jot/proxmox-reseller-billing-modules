@@ -25,6 +25,15 @@ Saving validates connectivity against `GET /extensions/proxmox-manager-reseller/
 Create a package using module **Proxmox Manager Reseller**:
 - **Approved Plan Slug or UUID:** exact `slug` or `uuid` of an admin-approved resell plan from **Reseller Hub → Setup & API Docs**.
 - **Billing Cycle:** `monthly`, `quarterly`, `semiannual`, `annual`, or `biennial`.
+- **Integration Mode:** `api_only` (direct Blesta IP/root-password reselling without custom panel/SSO), `custom_panel` (auto-create tenant client + SSO button), or `auto` (detect from reseller tier).
+
+## Automatic IP Sync Webhook (`vm.ip_assigned`)
+
+Point your outbound webhook URL in **Reseller Hub → API & Webhooks** to:
+```
+https://<your-blesta>/components/modules/proxmox_reseller/webhook.php
+```
+Set `PM_RESELLER_WEBHOOK_SECRET` on your Blesta web server. Incoming HMAC-SHA256 signed `vm.ip_assigned` events automatically update `service_fields.pmr_ip` on the matching Blesta service.
 
 ## Client Tabs
 

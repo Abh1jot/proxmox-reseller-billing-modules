@@ -52,18 +52,25 @@ final class ProxmoxResellerApiClient
      */
     public function createVm(array $params): array
     {
+        $mode = strtolower(trim((string) ($params['mode'] ?? 'auto')));
+        $isApiOnly = $mode === 'api_only';
+
         $payload = [
             'billing_cycle' => (string) ($params['billing_cycle'] ?? 'monthly'),
             'name' => (string) ($params['name'] ?? 'vps-'.($params['external_id'] ?? 'new')),
             'hostname' => (string) ($params['hostname'] ?? $params['name'] ?? 'vps'),
-            'client_email' => (string) ($params['client_email'] ?? ''),
-            'client_name' => (string) ($params['client_name'] ?? ''),
-            'auto_create_client' => ! empty($params['client_email']),
-            'send_welcome_email' => ! empty($params['client_email']),
-            'notify_client' => true,
             'external_id' => (string) ($params['external_id'] ?? ''),
             'idempotency_key' => (string) ($params['idempotency_key'] ?? ''),
         ];
+
+        if (! $isApiOnly) {
+            $clientEmail = (string) ($params['client_email'] ?? '');
+            $payload['client_email'] = $clientEmail;
+            $payload['client_name'] = (string) ($params['client_name'] ?? '');
+            $payload['auto_create_client'] = $clientEmail !== '';
+            $payload['send_welcome_email'] = $clientEmail !== '';
+            $payload['notify_client'] = true;
+        }
 
         if (! empty($params['plan_uuid'])) {
             $payload['plan_uuid'] = (string) $params['plan_uuid'];
@@ -76,6 +83,17 @@ final class ProxmoxResellerApiClient
         }
 
         return $this->request('POST', '/vms', $payload);
+    }
+
+    /**
+     * Convenience wrapper for API-Only (non-custom-panel) reselling without `clients:manage`.
+     *
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    public function createVmApiOnly(array $params): array
+    {
+        return $this->createVm([...$params, 'mode' => 'api_only']);
     }
 
     /** @return array<string, mixed> */
@@ -151,7 +169,7 @@ final class ProxmoxResellerApiClient
      *
      * @return array<string, mixed>
      */
-    public function buildServiceView(string $vmUuid): array
+    public function buildServiceView(string $vmUuid, string $mode = 'auto'): array
     {
         $data = [];
         try {
@@ -162,7 +180,7 @@ final class ProxmoxResellerApiClient
             $data = is_array($vm['data'] ?? null) ? $vm['data'] : [];
         }
         $ip = (string) ($data['primary_ipv4'] ?? $data['ip_address'] ?? '');
-        $eligible = ! empty($data['custom_panel_eligible']);
+        $eligible = strtolower(trim($mode)) !== 'api_only' && ! empty($data['custom_panel_eligible']);
 
         $ssoUrl = null;
         if ($eligible) {
@@ -175,6 +193,11 @@ final class ProxmoxResellerApiClient
             }
         }
 
+        $note = trim((string) ($data['ip_allocation_note'] ?? ''));
+        if ($ip === '' && $note === '') {
+            $note = 'IP address is pending manual assignment and will be assigned within 24–48 hours. If it is not assigned after 48 hours, please contact the support team.';
+        }
+
         return [
             'vm_uuid' => $vmUuid,
             'status' => (string) ($data['status'] ?? 'unknown'),
@@ -182,12 +205,13 @@ final class ProxmoxResellerApiClient
             'ipv6_address' => $data['primary_ipv6'] ?? null,
             'ip_pending' => $ip === '',
             'ip_allocation_status' => (string) ($data['ip_allocation_status'] ?? ($ip !== '' ? 'assigned' : 'pending_manual')),
-            'ip_pending_notice' => $ip === '' ? 'IP allocation could take up to 24 to 48 hours.' : null,
+            'ip_pending_notice' => $ip === '' ? $note : null,
+            'ip_allocation_note' => $ip === '' ? $note : null,
             'login_username' => (string) ($data['login_username'] ?? 'root'),
             'root_password' => $data['root_password'] ?? null,
             'ssh_command' => $data['ssh_command'] ?? ($ip !== '' ? 'ssh '.($data['login_username'] ?? 'root').'@'.$ip : null),
             'custom_panel_eligible' => $eligible,
-            'tier_label' => $eligible ? 'Custom Panel Tier' : 'Standard Reseller Tier',
+            'tier_label' => $eligible ? 'Custom Panel Tier' : 'API-Only / Standard Reseller Tier',
             'portal_url' => $eligible ? ($data['portal_url'] ?? null) : null,
             'sso_url' => $ssoUrl,
         ];

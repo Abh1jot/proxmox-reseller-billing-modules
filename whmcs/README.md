@@ -7,6 +7,7 @@ Automated credit-backed VPS reselling module for **WHMCS** powered by **[PteroVi
 1. Upload `modules/servers/proxmoxreseller/` into your WHMCS root:
    ```
    <whmcs>/modules/servers/proxmoxreseller/proxmoxreseller.php
+   <whmcs>/modules/servers/proxmoxreseller/webhook.php
    <whmcs>/modules/servers/proxmoxreseller/templates/clientarea.tpl
    ```
 2. *(Optional — host admins only)* Upload `includes/hooks/proxmox_reseller_sync.php` to `<whmcs>/includes/hooks/` and configure `PM_PANEL_URL` and `PM_WEBHOOK_SECRET` in your environment to forward paid top-up invoices to `/extensions/proxmox-manager-reseller/internal/billing-webhook`.
@@ -26,7 +27,16 @@ Go to **Setup → Products/Services → Products/Services → Create/Edit Produc
 2. **Plan Slug or UUID:** exact `slug` or `uuid` of an **admin-approved** resell plan from your Reseller Hub **Setup & API Docs** tab *(leave blank only if the host admin mapped your WHMCS Product ID directly)*.
 3. **Billing Cycle:** `monthly`, `quarterly`, `semiannual`, `annual`, or `biennial`.
 4. **Auto Renew:** check to enable automatic credit-backed renewals.
-5. *(Recommended)* Under **Custom Fields**, add a field named `vm_uuid` (Field Type: `Text Box`, **Admin Only** checked). Even without it, the module automatically falls back to `external_id=whmcs-<serviceid>`.
+5. **Integration Mode:** choose `api_only` (direct WHMCS IP/root-password reselling — no custom domain or `clients:manage` required), `custom_panel` (auto-create isolated tenant client + SSO link), or `auto` (detect from reseller tier).
+6. *(Recommended)* Under **Custom Fields**, add a field named `vm_uuid` (Field Type: `Text Box`, **Admin Only** checked). Even without it, the module automatically falls back to `external_id=whmcs-<serviceid>`.
+
+## Automatic IP Sync Webhook (`vm.ip_assigned`)
+
+Set your WHMCS outbound webhook URL in **Reseller Hub → API & Webhooks** (or your Custom Panel) to:
+```
+https://<your-whmcs>/modules/servers/proxmoxreseller/webhook.php
+```
+Configure the matching signing secret as `$pm_reseller_webhook_secret = '...';` in WHMCS `configuration.php` (or env var `PM_RESELLER_WEBHOOK_SECRET`). When a delayed manual IP is assigned, WHMCS verifies the HMAC-SHA256 signature (±300s replay guard) and updates `dedicatedip` automatically.
 
 ## What Clients See
 

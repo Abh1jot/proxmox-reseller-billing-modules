@@ -27,6 +27,7 @@ $lang['ProxmoxReseller.edit_row.edit_btn'] = 'Update Panel Server';
 
 $lang['ProxmoxReseller.package_fields.plan'] = 'Approved Plan Slug or UUID';
 $lang['ProxmoxReseller.package_fields.billing_cycle'] = 'Billing Cycle';
+$lang['ProxmoxReseller.package_fields.mode'] = 'Integration Mode';
 
 $lang['ProxmoxReseller.service_field.hostname'] = 'Hostname / Server Name';
 
@@ -37,4 +38,4 @@ $lang['ProxmoxReseller.error.host.empty'] = 'Enter a valid panel hostname (e.g. 
 $lang['ProxmoxReseller.error.api_key.empty'] = 'Enter a valid scoped pmr_ reseller API key.';
 $lang['ProxmoxReseller.error.plan.empty'] = 'Specify an admin-approved resell plan slug or UUID.';
 $lang['ProxmoxReseller.error.api'] = 'Proxmox Manager Reseller API error.';
-$lang['ProxmoxReseller.error.ip_pending'] = 'IP allocation could take up to 24 to 48 hours.';
+$lang['ProxmoxReseller.error.ip_pending'] = 'IP address is pending manual assignment and will be assigned within 24–48 hours. If it is not assigned after 48 hours, please contact the support team.';
