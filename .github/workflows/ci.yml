@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: json, curl, mbstring, zip
+      - name: Lint all PHP and Blesta template files
+        run: find whmcs paymenter blesta scripts -type f \( -name '*.php' -o -name '*.pdt' \) -print0 | xargs -0 -n1 php -l
+      - name: Validate JSON manifests
+        run: find blesta -name '*.json' -print0 | xargs -0 -n1 node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))"
+      - name: Build release archives
+        run: php scripts/build-releases.php && ls -lh release/

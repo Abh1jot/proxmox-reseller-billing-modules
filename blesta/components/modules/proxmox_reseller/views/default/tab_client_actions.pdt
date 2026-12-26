@@ -1,0 +1,21 @@
+<h4>Power Controls &amp; IP Sync</h4>
+<?php if (! empty($error)): ?>
+    <div class="alert alert-danger"><?php echo $this->Html->safe($error); ?></div>
+<?php endif; ?>
+<?php if (! empty($message)): ?>
+    <div class="alert alert-info"><?php echo $this->Html->safe($message); ?></div>
+<?php endif; ?>
+
+<div class="row">
+    <?php foreach (['start' => 'Start', 'reboot' => 'Reboot', 'shutdown' => 'Shutdown', 'stop' => 'Stop', 'sync_ip' => 'Sync Assigned IP'] as $act => $label): ?>
+        <div class="col-md-2 col-sm-4" style="margin-bottom:8px;">
+            <?php
+            $this->Form->create();
+            $this->Form->fieldHidden('action', $act);
+            $cls = $act === 'start' ? 'btn-success' : ($act === 'stop' ? 'btn-danger' : ($act === 'sync_ip' ? 'btn-info' : 'btn-default'));
+            $this->Form->fieldSubmit('submit', $label, ['class' => 'btn btn-block '.$cls]);
+            $this->Form->end();
+            ?>
+        </div>
+    <?php endforeach; ?>
+</div>

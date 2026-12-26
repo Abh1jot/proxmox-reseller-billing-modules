@@ -1,0 +1,43 @@
+<?php
+$link_buttons = [
+    ['name' => $this->_('ProxmoxReseller.add_module_row', true), 'attributes' => ['href' => $this->base_uri.'settings/company/modules/addrow/'.$module->id]],
+];
+
+$this->Widget->clear();
+$this->Widget->setLinkButtons($link_buttons);
+$this->Widget->create($this->_('ProxmoxReseller.manage.module_rows_title', true));
+?>
+<table class="table">
+    <tr class="heading_row">
+        <td><span><?php $this->_('ProxmoxReseller.manage.module_rows_heading.name'); ?></span></td>
+        <td><span><?php $this->_('ProxmoxReseller.manage.module_rows_heading.host'); ?></span></td>
+        <td class="last"><span><?php $this->_('ProxmoxReseller.manage.module_rows_heading.options'); ?></span></td>
+    </tr>
+    <?php if (! empty($module->rows)): ?>
+        <?php foreach ($module->rows as $i => $row): ?>
+            <tr class="<?php echo ($i % 2 === 1) ? 'odd_row' : ''; ?>">
+                <td><?php echo $this->Html->safe($row->meta->name ?? ''); ?></td>
+                <td><?php echo $this->Html->safe($row->meta->host ?? ''); ?></td>
+                <td>
+                    <a href="<?php echo $this->Html->safe($this->base_uri.'settings/company/modules/editrow/'.$module->id.'/'.$row->id.'/'); ?>">
+                        <?php $this->_('ProxmoxReseller.manage.module_rows.edit'); ?>
+                    </a>
+                    <?php
+                    $this->Form->create($this->base_uri.'settings/company/modules/deleterow/');
+                    $this->Form->fieldHidden('id', $module->id);
+                    $this->Form->fieldHidden('row_id', $row->id);
+                    ?>
+                    <a href="<?php echo $this->Html->safe($this->base_uri.'settings/company/modules/deleterow/'.$module->id.'/'.$row->id.'/'); ?>" class="manage" rel="<?php echo $this->Html->safe($this->_('ProxmoxReseller.manage.module_rows.confirm_delete', true)); ?>">
+                        <?php $this->_('ProxmoxReseller.manage.module_rows.delete'); ?>
+                    </a>
+                    <?php $this->Form->end(); ?>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+    <?php else: ?>
+        <tr>
+            <td colspan="3"><?php $this->_('ProxmoxReseller.manage.module_rows_no_results'); ?></td>
+        </tr>
+    <?php endif; ?>
+</table>
+<?php $this->Widget->end(); ?>

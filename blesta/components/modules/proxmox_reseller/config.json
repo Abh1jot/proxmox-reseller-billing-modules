@@ -1,0 +1,17 @@
+{
+    "version": "1.0.0",
+    "name": "Proxmox Manager Reseller",
+    "description": "Credit-backed VPS reselling module for Blesta using the scoped pmr_ Proxmox Manager Reseller API (not Pterodactyl v2 /api/application/servers).",
+    "authors": [
+        {
+            "name": "Proxmox Manager",
+            "url": "https://github.com/Abh1jot/proxmox-reseller-billing-modules"
+        }
+    ],
+    "module": {
+        "row": "Server",
+        "rows": "Servers",
+        "group": "Server Group",
+        "row_key": "name"
+    }
+}

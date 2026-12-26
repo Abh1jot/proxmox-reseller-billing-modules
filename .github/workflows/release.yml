@@ -1,0 +1,78 @@
+name: Auto Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: json, curl, mbstring, zip
+
+      - name: Read version metadata
+        id: meta
+        run: |
+          VERSION=$(tr -d '[:space:]' < VERSION)
+          TAG="v${VERSION}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Lint PHP & Blesta templates
+        run: find whmcs paymenter blesta scripts -type f \( -name '*.php' -o -name '*.pdt' \) -print0 | xargs -0 -n1 php -l
+
+      - name: Build module ZIP archives
+        run: |
+          rm -rf release
+          php scripts/build-releases.php
+          ls -lh release/
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: proxmox-reseller-billing-modules-${{ steps.meta.outputs.version }}
+          path: release/*
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f "$TAG" "$SHA"
+          git push origin "refs/tags/${TAG}" --force
+
+          COMMIT_MSG=$(git log -1 --pretty=%B "$SHA")
+          NOTES=$(printf "Automated release for **Proxmox Manager Reseller Billing Modules %s** (\`%s\`) from commit \`%s\`.\n\n### Modules Included\n- **WHMCS** (\`proxmox-reseller-whmcs-%s.zip\`)\n- **Paymenter v1** (\`proxmox-reseller-paymenter-%s.zip\`)\n- **Blesta** (\`proxmox-reseller-blesta-%s.zip\`)\n- **All-in-One Bundle** (\`proxmox-reseller-billing-modules-all-%s.zip\`)\n- \`SHA256SUMS.txt\`\n\n### Latest Commit\n%s" "$TAG" "$VERSION" "${SHA:0:7}" "$VERSION" "$VERSION" "$VERSION" "$VERSION" "$COMMIT_MSG")
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+            gh release edit "$TAG" --title "Proxmox Reseller Billing Modules $TAG" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" release/* \
+              --title "Proxmox Reseller Billing Modules $TAG" \
+              --notes "$NOTES" \
+              --latest
+          fi

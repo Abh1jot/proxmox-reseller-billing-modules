@@ -1,0 +1,71 @@
+<h4>VPS Access &amp; Details</h4>
+<?php if (! empty($error)): ?>
+    <div class="alert alert-danger"><?php echo $this->Html->safe($error); ?></div>
+<?php else: ?>
+    <?php if (empty($info->ip_address)): ?>
+        <div class="alert alert-warning">
+            <strong>IP Allocation Pending:</strong> IP allocation could take up to <strong>24 to 48 hours</strong>.
+            Refresh this page or use the <em>Power &amp; Sync IP</em> tab once assigned.
+        </div>
+    <?php endif; ?>
+
+    <table class="table table-bordered table-striped">
+        <tbody>
+            <tr>
+                <th>Status</th>
+                <td><strong><?php echo $this->Html->safe(strtoupper($info->status ?? 'unknown')); ?></strong></td>
+            </tr>
+            <tr>
+                <th>Hostname</th>
+                <td><code><?php echo $this->Html->safe($info->hostname ?? ''); ?></code></td>
+            </tr>
+            <tr>
+                <th>Primary IPv4</th>
+                <td>
+                    <?php if (! empty($info->ip_address)): ?>
+                        <code><?php echo $this->Html->safe($info->ip_address); ?></code>
+                    <?php else: ?>
+                        <span class="text-warning">Pending (up to 24 to 48 hours)</span>
+                    <?php endif; ?>
+                </td>
+            </tr>
+            <?php if (! empty($info->ipv6_address)): ?>
+                <tr>
+                    <th>Primary IPv6</th>
+                    <td><code><?php echo $this->Html->safe($info->ipv6_address); ?></code></td>
+                </tr>
+            <?php endif; ?>
+            <tr>
+                <th>Username</th>
+                <td><code><?php echo $this->Html->safe($info->login_username ?? 'root'); ?></code></td>
+            </tr>
+            <tr>
+                <th>Root Password</th>
+                <td>
+                    <?php if (! empty($info->root_password)): ?>
+                        <code id="pmr-blesta-pw-<?php echo (int) $service_id; ?>" data-masked="1" data-value="<?php echo $this->Html->safe($info->root_password); ?>">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</code>
+                        <button
+                            type="button"
+                            class="btn btn-default btn-xs"
+                            onclick="var el=document.getElementById('pmr-blesta-pw-<?php echo (int) $service_id; ?>');if(el.getAttribute('data-masked')==='1'){el.textContent=el.getAttribute('data-value');el.setAttribute('data-masked','0');this.textContent='Hide';}else{el.innerHTML='&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;';el.setAttribute('data-masked','1');this.textContent='Show';}"
+                        >Show</button>
+                    <?php else: ?>
+                        <span class="text-muted">Not available yet</span>
+                    <?php endif; ?>
+                </td>
+            </tr>
+            <?php if (! empty($info->ssh_command)): ?>
+                <tr>
+                    <th>SSH Command</th>
+                    <td><code><?php echo $this->Html->safe($info->ssh_command); ?></code></td>
+                </tr>
+            <?php endif; ?>
+        </tbody>
+    </table>
+
+    <?php if (! empty($info->custom_panel_eligible) && ! empty($info->sso_url)): ?>
+        <a href="<?php echo $this->Html->safe($info->sso_url); ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+            Open VPS Control Panel
+        </a>
+    <?php endif; ?>
+<?php endif; ?>
