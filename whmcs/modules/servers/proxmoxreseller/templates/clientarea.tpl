@@ -85,12 +85,64 @@
                 </tbody>
             </table>
 
+            {if $custom_panel_eligible}
+                <div class="panel panel-info" style="margin-top:14px;">
+                    <div class="panel-heading"><strong>Custom VPS Control Panel Login</strong></div>
+                    <div class="panel-body">
+                        {if $portal_url}
+                            <table class="table table-bordered" style="margin-bottom:12px;">
+                                <tbody>
+                                    <tr>
+                                        <th style="width:180px;">Panel URL</th>
+                                        <td><a href="{$portal_url|escape:'html'}" target="_blank" rel="noopener noreferrer"><code>{$portal_url|escape:'html'}</code></a></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Login Email</th>
+                                        <td><code>{if $panel_email}{$panel_email|escape:'html'}{else}Click Reset Panel Password to provision{/if}</code></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Login Password</th>
+                                        <td>
+                                            {if $panel_password}
+                                                <code id="pmr-panel-pw-{$service_id|escape:'html'}" data-masked="1" data-value="{$panel_password|escape:'html'}">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</code>
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-default btn-xs"
+                                                    style="margin-left:8px;"
+                                                    onclick="var el=document.getElementById('pmr-panel-pw-{$service_id|escape:'html'}'); if(el.getAttribute('data-masked')==='1'){el.textContent=el.getAttribute('data-value');el.setAttribute('data-masked','0');this.textContent='Hide';}else{el.innerHTML='&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;';el.setAttribute('data-masked','1');this.textContent='Show';}"
+                                                >Show</button>
+                                            {else}
+                                                <span class="text-muted">Not stored yet — click <em>Reset Panel Password</em> below</span>
+                                            {/if}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                                {if $sso_url && $sso_url|substr:0:8 == 'https://'}
+                                    <a href="{$sso_url|escape:'html'}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+                                        Open Custom Panel (SSO)
+                                    </a>
+                                {/if}
+                                <a href="{$portal_url|escape:'html'}" target="_blank" rel="noopener noreferrer" class="btn btn-default btn-sm">
+                                    Panel Login Page
+                                </a>
+                                <a
+                                    href="clientarea.php?action=productdetails&amp;id={$service_id|escape:'url'}&amp;modop=custom&amp;a=ResetPanelPassword"
+                                    class="btn btn-warning btn-sm"
+                                    onclick="return confirm('Generate a new password for your Custom VPS Panel account? Active panel sessions will be signed out.');"
+                                >Reset Panel Password</a>
+                            </div>
+                        {else}
+                            <div class="alert alert-warning" style="margin-bottom:0;">
+                                Your provider&apos;s custom VPS panel domain is not active yet. Ask your provider to add and verify their custom domain under <strong>Reseller Hub &rarr; Custom Panel &amp; Domains</strong>.
+                            </div>
+                        {/if}
+                    </div>
+                </div>
+            {/if}
+
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                {if $custom_panel_eligible && $sso_url && $sso_url|substr:0:8 == 'https://'}
-                    <a href="{$sso_url|escape:'html'}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-                        Open VPS Control Panel
-                    </a>
-                {/if}
                 <a href="clientarea.php?action=productdetails&amp;id={$service_id|escape:'url'}&amp;modop=custom&amp;a=StartVm" class="btn btn-success btn-sm">Start</a>
                 <a href="clientarea.php?action=productdetails&amp;id={$service_id|escape:'url'}&amp;modop=custom&amp;a=RebootVm" class="btn btn-warning btn-sm">Reboot</a>
                 <a href="clientarea.php?action=productdetails&amp;id={$service_id|escape:'url'}&amp;modop=custom&amp;a=ShutdownVm" class="btn btn-default btn-sm">Shutdown</a>

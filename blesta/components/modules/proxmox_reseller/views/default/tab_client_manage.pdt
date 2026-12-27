@@ -71,9 +71,64 @@
         </tbody>
     </table>
 
-    <?php if (! empty($info->custom_panel_eligible) && ! empty($info->sso_url)): ?>
-        <a href="<?php echo $this->Html->safe($info->sso_url); ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-            Open VPS Control Panel
-        </a>
+    <?php if (! empty($reset_message)): ?>
+        <div class="alert alert-success"><?php echo $this->Html->safe($reset_message); ?></div>
+    <?php endif; ?>
+
+    <?php if (! empty($info->custom_panel_eligible)): ?>
+        <div class="panel panel-info" style="margin-top:14px;">
+            <div class="panel-heading"><strong>Custom VPS Control Panel Login</strong></div>
+            <div class="panel-body">
+                <?php if (! empty($info->portal_url)): ?>
+                    <table class="table table-bordered" style="margin-bottom:12px;">
+                        <tbody>
+                            <tr>
+                                <th style="width:180px;">Panel URL</th>
+                                <td><a href="<?php echo $this->Html->safe($info->portal_url); ?>" target="_blank" rel="noopener noreferrer"><code><?php echo $this->Html->safe($info->portal_url); ?></code></a></td>
+                            </tr>
+                            <tr>
+                                <th>Login Email</th>
+                                <td><code><?php echo ! empty($info->panel_email) ? $this->Html->safe($info->panel_email) : 'Click Reset Panel Password to provision'; ?></code></td>
+                            </tr>
+                            <tr>
+                                <th>Login Password</th>
+                                <td>
+                                    <?php if (! empty($info->panel_password)): ?>
+                                        <code id="pmr-blesta-panel-pw-<?php echo (int) $service_id; ?>" data-masked="1" data-value="<?php echo $this->Html->safe($info->panel_password); ?>">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</code>
+                                        <button
+                                            type="button"
+                                            class="btn btn-default btn-xs"
+                                            onclick="var el=document.getElementById('pmr-blesta-panel-pw-<?php echo (int) $service_id; ?>');if(el.getAttribute('data-masked')==='1'){el.textContent=el.getAttribute('data-value');el.setAttribute('data-masked','0');this.textContent='Hide';}else{el.innerHTML='&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;';el.setAttribute('data-masked','1');this.textContent='Show';}"
+                                        >Show</button>
+                                    <?php else: ?>
+                                        <span class="text-muted">Not stored yet — click <em>Reset Panel Password</em></span>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                        <?php if (! empty($info->sso_url)): ?>
+                            <a href="<?php echo $this->Html->safe($info->sso_url); ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+                                Open Custom Panel (SSO)
+                            </a>
+                        <?php endif; ?>
+                        <a href="<?php echo $this->Html->safe($info->portal_url); ?>" target="_blank" rel="noopener noreferrer" class="btn btn-default btn-sm">
+                            Panel Login Page
+                        </a>
+                        <?php
+                        $this->Form->create();
+                        $this->Form->fieldHidden('action', 'reset_panel_password');
+                        $this->Form->fieldSubmit('submit', 'Reset Panel Password', ['class' => 'btn btn-warning btn-sm', 'onclick' => "return confirm('Generate a new password for your Custom VPS Panel account? Active panel sessions will be signed out.');"]);
+                        $this->Form->end();
+                        ?>
+                    </div>
+                <?php else: ?>
+                    <div class="alert alert-warning" style="margin-bottom:0;">
+                        Your provider&apos;s custom VPS panel domain is not active yet. Ask your provider to add and verify their custom domain under <strong>Reseller Hub &rarr; Custom Panel &amp; Domains</strong>.
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
     <?php endif; ?>
 <?php endif; ?>

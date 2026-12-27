@@ -310,7 +310,14 @@ class ProxmoxReseller extends Module
                 $ipv4 = (string) ($data['primary_ipv4'] ?? $data['ip_address'] ?? '');
                 $username = (string) ($data['login_username'] ?? 'root');
                 $rootPassword = (string) ($data['root_password'] ?? '');
-                $customPanelEligible = ! empty($data['custom_panel_eligible']) ? '1' : '0';
+                $customPanelEligible = $mode !== 'api_only' && ! empty($data['custom_panel_eligible']);
+                $clientObj = is_array($data['client'] ?? null) ? $data['client'] : [];
+                $panelHost = $this->tryNormalizeHost((string) ($row->meta->host ?? ''));
+                $rawPortalUrl = trim((string) ($data['portal_url'] ?? $clientObj['portal_url'] ?? ''));
+                $portalUrl = ($customPanelEligible && $this->isCustomPortalUrl($panelHost, $rawPortalUrl)) ? $rawPortalUrl : '';
+                $panelClientUuid = $customPanelEligible ? (string) ($clientObj['uuid'] ?? $data['client_uuid'] ?? '') : '';
+                $panelClientEmail = $customPanelEligible ? (string) ($clientObj['email'] ?? $data['client_email'] ?? $clientEmail) : '';
+                $panelClientPassword = $customPanelEligible ? (string) ($clientObj['generated_password'] ?? '') : '';
 
                 return [
                     ['key' => 'pmr_vm_uuid', 'value' => $vmUuid, 'encrypted' => 0],
@@ -319,7 +326,11 @@ class ProxmoxReseller extends Module
                     ['key' => 'pmr_ip', 'value' => $ipv4, 'encrypted' => 0],
                     ['key' => 'pmr_username', 'value' => $username, 'encrypted' => 0],
                     ['key' => 'pmr_password', 'value' => $rootPassword, 'encrypted' => 1],
-                    ['key' => 'pmr_custom_panel_eligible', 'value' => $customPanelEligible, 'encrypted' => 0],
+                    ['key' => 'pmr_custom_panel_eligible', 'value' => $customPanelEligible ? '1' : '0', 'encrypted' => 0],
+                    ['key' => 'pmr_portal_url', 'value' => $portalUrl, 'encrypted' => 0],
+                    ['key' => 'pmr_client_uuid', 'value' => $panelClientUuid, 'encrypted' => 0],
+                    ['key' => 'pmr_client_email', 'value' => $panelClientEmail, 'encrypted' => 0],
+                    ['key' => 'pmr_client_password', 'value' => $panelClientPassword, 'encrypted' => 1],
                 ];
             } catch (Throwable $e) {
                 $this->Input->setErrors(['api' => ['error' => $e->getMessage()]]);
@@ -346,6 +357,10 @@ class ProxmoxReseller extends Module
             ['key' => 'pmr_username', 'value' => (string) ($fields->pmr_username ?? 'root'), 'encrypted' => 0],
             ['key' => 'pmr_password', 'value' => (string) ($fields->pmr_password ?? ''), 'encrypted' => 1],
             ['key' => 'pmr_custom_panel_eligible', 'value' => (string) ($fields->pmr_custom_panel_eligible ?? '0'), 'encrypted' => 0],
+            ['key' => 'pmr_portal_url', 'value' => (string) ($fields->pmr_portal_url ?? ''), 'encrypted' => 0],
+            ['key' => 'pmr_client_uuid', 'value' => (string) ($fields->pmr_client_uuid ?? ''), 'encrypted' => 0],
+            ['key' => 'pmr_client_email', 'value' => (string) ($fields->pmr_client_email ?? ''), 'encrypted' => 0],
+            ['key' => 'pmr_client_password', 'value' => (string) ($fields->pmr_client_password ?? ''), 'encrypted' => 1],
         ];
     }
 
@@ -432,6 +447,9 @@ class ProxmoxReseller extends Module
         $fields = $this->serviceFieldsToObject($service->fields ?? []);
         $uuid = (string) ($fields->pmr_vm_uuid ?? '');
         $error = null;
+        $resetMessage = null;
+        $panelHost = $row ? $this->tryNormalizeHost((string) ($row->meta->host ?? '')) : '';
+        $storedPortalUrl = trim((string) ($fields->pmr_portal_url ?? ''));
         $info = [
             'status' => 'unknown',
             'hostname' => (string) ($fields->pmr_hostname ?? ''),
@@ -441,8 +459,53 @@ class ProxmoxReseller extends Module
             'root_password' => (string) ($fields->pmr_password ?? ''),
             'ssh_command' => '',
             'custom_panel_eligible' => false,
+            'portal_url' => ($panelHost !== '' && $this->isCustomPortalUrl($panelHost, $storedPortalUrl)) ? $storedPortalUrl : '',
+            'panel_email' => (string) ($fields->pmr_client_email ?? ''),
+            'panel_password' => (string) ($fields->pmr_client_password ?? ''),
             'sso_url' => '',
         ];
+
+        // Inline Reset Panel Password action on the Manage tab
+        if (! empty($post['action']) && $post['action'] === 'reset_panel_password' && $row && $uuid !== '') {
+            try {
+                $fallbackEmail = $info['panel_email'];
+                $fallbackName = '';
+                if ($fallbackEmail === '' && ! empty($service->client_id) && class_exists('Clients')) {
+                    Loader::loadModels($this, ['Clients']);
+                    $cl = $this->Clients->get((int) $service->client_id);
+                    if ($cl) {
+                        $fallbackEmail = (string) ($cl->email ?? '');
+                        $fallbackName = trim(((string) ($cl->first_name ?? '')).' '.((string) ($cl->last_name ?? '')));
+                    }
+                }
+                $rst = $this->apiCall($row, 'POST', '/vms/'.rawurlencode($uuid).'/client-password/reset', [
+                    'mode' => 'generate',
+                    'send_email' => true,
+                    'client_email' => $fallbackEmail,
+                    'client_name' => $fallbackName,
+                ]);
+                $rd = is_array($rst['data'] ?? null) ? $rst['data'] : [];
+                if (! empty($rd['email'])) {
+                    $info['panel_email'] = (string) $rd['email'];
+                }
+                if (! empty($rd['generated_password'])) {
+                    $info['panel_password'] = (string) $rd['generated_password'];
+                }
+                $rawResetPortal = trim((string) ($rd['portal_url'] ?? ''));
+                if ($this->isCustomPortalUrl($panelHost, $rawResetPortal)) {
+                    $info['portal_url'] = $rawResetPortal;
+                }
+                $this->persistServicePortalFields($service, $fields, [
+                    'pmr_portal_url' => $info['portal_url'],
+                    'pmr_client_uuid' => (string) ($rd['client_uuid'] ?? ($fields->pmr_client_uuid ?? '')),
+                    'pmr_client_email' => $info['panel_email'],
+                    'pmr_client_password' => $info['panel_password'],
+                ]);
+                $resetMessage = 'A new Custom VPS Panel password has been generated and active panel sessions were signed out.';
+            } catch (Throwable $e) {
+                $error = $e->getMessage();
+            }
+        }
 
         if ($row && $uuid !== '') {
             try {
@@ -465,15 +528,24 @@ class ProxmoxReseller extends Module
                 $info['custom_panel_eligible'] = $mode !== 'api_only' && ! empty($data['custom_panel_eligible']);
 
                 if ($info['custom_panel_eligible']) {
-                    try {
-                        $sso = $this->apiCall($row, 'POST', '/vms/'.rawurlencode($uuid).'/sso-link');
-                        $url = (string) ($sso['data']['url'] ?? '');
-                        if (stripos($url, 'https://') === 0) {
-                            $info['sso_url'] = $url;
-                        }
-                    } catch (Throwable) {
-                        $info['sso_url'] = '';
+                    $rawPortal = trim((string) ($data['portal_url'] ?? ''));
+                    $info['portal_url'] = $this->isCustomPortalUrl($panelHost, $rawPortal) ? $rawPortal : '';
+                    if (! empty($data['client_email'])) {
+                        $info['panel_email'] = (string) $data['client_email'];
                     }
+                    if ($info['portal_url'] !== '') {
+                        try {
+                            $sso = $this->apiCall($row, 'POST', '/vms/'.rawurlencode($uuid).'/sso-link', ['for_client' => true]);
+                            $url = (string) ($sso['data']['url'] ?? '');
+                            if ($this->isCustomPortalUrl($panelHost, $url)) {
+                                $info['sso_url'] = $url;
+                            }
+                        } catch (Throwable) {
+                            $info['sso_url'] = '';
+                        }
+                    }
+                } else {
+                    $info['portal_url'] = '';
                 }
             } catch (Throwable $e) {
                 $error = $e->getMessage();
@@ -482,6 +554,7 @@ class ProxmoxReseller extends Module
 
         $this->view->set('service_id', (int) ($service->id ?? 0));
         $this->view->set('info', (object) $info);
+        $this->view->set('reset_message', $resetMessage);
         $this->view->set('error', $error);
 
         return $this->view->fetch();
@@ -562,6 +635,46 @@ class ProxmoxReseller extends Module
     public function validateHost(string $host): bool
     {
         return preg_match('/^[a-zA-Z0-9.-]+(?::[0-9]{1,5})?\z/', $host) === 1;
+    }
+
+    private function isCustomPortalUrl(string $panelHost, string $url): bool
+    {
+        $trimmed = trim($url);
+        if ($trimmed === '' || stripos($trimmed, 'https://') !== 0) {
+            return false;
+        }
+        $normalizedMain = strtolower((string) preg_replace('/:\d+\z/', '', $panelHost));
+        $host = strtolower((string) parse_url($trimmed, PHP_URL_HOST));
+        $path = (string) parse_url($trimmed, PHP_URL_PATH);
+        if ($host === '' || ($normalizedMain !== '' && $host === $normalizedMain)) {
+            return false;
+        }
+
+        return ! str_starts_with($path, '/extensions/proxmox-manager-reseller/portal/preview');
+    }
+
+    /** @param array<string, string> $updates */
+    private function persistServicePortalFields($service, object $fields, array $updates): void
+    {
+        if (! class_exists('Services') || empty($service->id)) {
+            return;
+        }
+        try {
+            Loader::loadModels($this, ['Services']);
+            $payload = array_merge([
+                'use_module' => 'false',
+                'pmr_vm_uuid' => (string) ($fields->pmr_vm_uuid ?? ''),
+                'pmr_hostname' => (string) ($fields->pmr_hostname ?? ''),
+                'pmr_external_id' => (string) ($fields->pmr_external_id ?? ''),
+                'pmr_ip' => (string) ($fields->pmr_ip ?? ''),
+                'pmr_username' => (string) ($fields->pmr_username ?? 'root'),
+                'pmr_password' => (string) ($fields->pmr_password ?? ''),
+                'pmr_custom_panel_eligible' => (string) ($fields->pmr_custom_panel_eligible ?? '1'),
+            ], $updates);
+            $this->Services->edit((int) $service->id, $payload, true);
+        } catch (Throwable) {
+            // Non-fatal: updated credentials remain visible in the current response.
+        }
     }
 
     private function tryNormalizeHost(string $raw): string

@@ -180,6 +180,111 @@ function proxmoxreseller_saveVmUuidCustomField(int $productId, int $serviceId, s
     }
 }
 
+function proxmoxreseller_isCustomPortalUrl(array $params, string $url): bool
+{
+    $trimmed = trim($url);
+    if ($trimmed === '' || stripos($trimmed, 'https://') !== 0) {
+        return false;
+    }
+    $panelHost = '';
+    try {
+        $normalized = proxmoxreseller_normalizeHost((string) ($params['serverhostname'] ?? ''));
+        $panelHost = strtolower((string) preg_replace('/:\d+\z/', '', $normalized));
+    } catch (Throwable) {
+        $panelHost = '';
+    }
+    $host = strtolower((string) parse_url($trimmed, PHP_URL_HOST));
+    $path = (string) parse_url($trimmed, PHP_URL_PATH);
+    if ($host === '' || ($panelHost !== '' && $host === $panelHost)) {
+        return false;
+    }
+
+    return ! str_starts_with($path, '/extensions/proxmox-manager-reseller/portal/preview');
+}
+
+function proxmoxreseller_ensurePortalCredsTable(): void
+{
+    if (! class_exists(Capsule::class)) {
+        return;
+    }
+    if (! Capsule::schema()->hasTable('mod_pmr_portal_creds')) {
+        Capsule::schema()->create('mod_pmr_portal_creds', function ($table): void {
+            $table->integer('service_id')->primary();
+            $table->string('portal_url', 512)->nullable();
+            $table->string('client_uuid', 64)->nullable();
+            $table->string('client_email', 191)->nullable();
+            $table->text('client_password_enc')->nullable();
+            $table->timestamp('updated_at')->nullable();
+        });
+    }
+}
+
+/** @param array<string, mixed> $data */
+function proxmoxreseller_savePortalCreds(int $serviceId, array $data): void
+{
+    if ($serviceId <= 0 || ! class_exists(Capsule::class)) {
+        return;
+    }
+    try {
+        proxmoxreseller_ensurePortalCredsTable();
+        $row = ['updated_at' => date('Y-m-d H:i:s')];
+        if (array_key_exists('portal_url', $data)) {
+            $row['portal_url'] = $data['portal_url'] !== '' ? (string) $data['portal_url'] : null;
+        }
+        if (array_key_exists('client_uuid', $data) && $data['client_uuid'] !== '') {
+            $row['client_uuid'] = (string) $data['client_uuid'];
+        }
+        if (array_key_exists('client_email', $data) && $data['client_email'] !== '') {
+            $row['client_email'] = (string) $data['client_email'];
+        }
+        if (array_key_exists('client_password', $data) && $data['client_password'] !== '') {
+            $pw = (string) $data['client_password'];
+            $row['client_password_enc'] = function_exists('encrypt') ? encrypt($pw) : base64_encode($pw);
+        }
+        $exists = Capsule::table('mod_pmr_portal_creds')->where('service_id', $serviceId)->exists();
+        if ($exists) {
+            Capsule::table('mod_pmr_portal_creds')->where('service_id', $serviceId)->update($row);
+        } else {
+            $row['service_id'] = $serviceId;
+            Capsule::table('mod_pmr_portal_creds')->insert($row);
+        }
+    } catch (Throwable) {
+        // Non-fatal if DB permissions disallow creating auxiliary module table
+    }
+}
+
+/** @return array{portal_url: string, client_uuid: string, client_email: string, client_password: string} */
+function proxmoxreseller_loadPortalCreds(int $serviceId): array
+{
+    $empty = ['portal_url' => '', 'client_uuid' => '', 'client_email' => '', 'client_password' => ''];
+    if ($serviceId <= 0 || ! class_exists(Capsule::class)) {
+        return $empty;
+    }
+    try {
+        if (! Capsule::schema()->hasTable('mod_pmr_portal_creds')) {
+            return $empty;
+        }
+        $row = Capsule::table('mod_pmr_portal_creds')->where('service_id', $serviceId)->first();
+        if (! $row) {
+            return $empty;
+        }
+        $rawEnc = (string) ($row->client_password_enc ?? '');
+        $plain = '';
+        if ($rawEnc !== '') {
+            $plain = function_exists('decrypt') ? (string) decrypt($rawEnc) : (string) base64_decode($rawEnc, true);
+        }
+
+        return [
+            'portal_url' => (string) ($row->portal_url ?? ''),
+            'client_uuid' => (string) ($row->client_uuid ?? ''),
+            'client_email' => (string) ($row->client_email ?? ''),
+            'client_password' => $plain,
+        ];
+    } catch (Throwable) {
+        return $empty;
+    }
+}
+
 function proxmoxreseller_CreateAccount(array $params): string
 {
     try {
@@ -241,6 +346,19 @@ function proxmoxreseller_CreateAccount(array $params): string
         }
         if ($vmUuid !== '') {
             proxmoxreseller_saveVmUuidCustomField($productId, $serviceId, $vmUuid);
+        }
+
+        // Persist custom-panel login credentials strictly on the reseller's custom domain
+        $clientObj = is_array($data['client'] ?? null) ? $data['client'] : [];
+        $rawPortalUrl = trim((string) ($data['portal_url'] ?? $clientObj['portal_url'] ?? ''));
+        $customPortalUrl = proxmoxreseller_isCustomPortalUrl($params, $rawPortalUrl) ? $rawPortalUrl : '';
+        if (! $isApiOnly && ! empty($data['custom_panel_eligible'])) {
+            proxmoxreseller_savePortalCreds($serviceId, [
+                'portal_url' => $customPortalUrl,
+                'client_uuid' => (string) ($clientObj['uuid'] ?? $data['client_uuid'] ?? ''),
+                'client_email' => (string) ($clientObj['email'] ?? $data['client_email'] ?? ($params['clientsdetails']['email'] ?? '')),
+                'client_password' => (string) ($clientObj['generated_password'] ?? ''),
+            ]);
         }
 
         return 'success';
@@ -317,7 +435,42 @@ function proxmoxreseller_ClientAreaCustomButtonArray(): array
         'Reboot VPS' => 'RebootVm',
         'Shutdown VPS' => 'ShutdownVm',
         'Sync Assigned IP' => 'SyncIp',
+        'Reset Panel Password' => 'ResetPanelPassword',
     ];
+}
+
+function proxmoxreseller_ResetPanelPassword(array $params): string
+{
+    try {
+        $mode = strtolower(trim((string) ($params['configoption4'] ?? 'auto')));
+        if ($mode === 'api_only') {
+            return 'Custom VPS panel password reset is disabled in API-Only mode.';
+        }
+        $uuid = proxmoxreseller_getVmUuid($params);
+        $serviceId = (int) ($params['serviceid'] ?? 0);
+        $stored = proxmoxreseller_loadPortalCreds($serviceId);
+        $clientEmail = $stored['client_email'] !== '' ? $stored['client_email'] : trim((string) ($params['clientsdetails']['email'] ?? ''));
+        $clientName = trim(((string) ($params['clientsdetails']['firstname'] ?? '')).' '.((string) ($params['clientsdetails']['lastname'] ?? '')));
+
+        $res = proxmoxreseller_apiCall($params, 'POST', "/vms/{$uuid}/client-password/reset", [
+            'mode' => 'generate',
+            'send_email' => true,
+            'client_email' => $clientEmail,
+            'client_name' => $clientName,
+        ]);
+        $data = is_array($res['data'] ?? null) ? $res['data'] : [];
+        $rawPortalUrl = trim((string) ($data['portal_url'] ?? ''));
+        proxmoxreseller_savePortalCreds($serviceId, [
+            'portal_url' => proxmoxreseller_isCustomPortalUrl($params, $rawPortalUrl) ? $rawPortalUrl : '',
+            'client_uuid' => (string) ($data['client_uuid'] ?? ''),
+            'client_email' => (string) ($data['email'] ?? $clientEmail),
+            'client_password' => (string) ($data['generated_password'] ?? ''),
+        ]);
+
+        return 'success';
+    } catch (Throwable $e) {
+        return $e->getMessage();
+    }
 }
 
 function proxmoxreseller_StartVm(array $params): string
@@ -424,13 +577,28 @@ function proxmoxreseller_ClientArea(array $params): array
             localAPI('UpdateClientProduct', $update);
         }
 
-        // Only issue a Control Panel SSO link when the reseller qualifies for the custom-panel tier
-        $ssoUrl = '';
+        // Only issue a Control Panel SSO link strictly on the reseller's custom domain (never main panel)
+        $serviceId = (int) ($params['serviceid'] ?? 0);
+        $storedPortal = proxmoxreseller_loadPortalCreds($serviceId);
+        $rawPortalUrl = trim((string) ($credData['portal_url'] ?? $vmData['portal_url'] ?? $storedPortal['portal_url'] ?? ''));
+        $portalUrl = ($customPanelEligible && proxmoxreseller_isCustomPortalUrl($params, $rawPortalUrl)) ? $rawPortalUrl : '';
+        $panelEmail = $customPanelEligible ? trim((string) ($credData['client_email'] ?? $vmData['client_email'] ?? $storedPortal['client_email'] ?? '')) : '';
+        $panelPassword = $customPanelEligible ? (string) ($storedPortal['client_password'] ?? '') : '';
+
         if ($customPanelEligible) {
+            proxmoxreseller_savePortalCreds($serviceId, [
+                'portal_url' => $portalUrl,
+                'client_uuid' => (string) ($credData['client_uuid'] ?? $vmData['client_uuid'] ?? ''),
+                'client_email' => $panelEmail,
+            ]);
+        }
+
+        $ssoUrl = '';
+        if ($customPanelEligible && $portalUrl !== '') {
             try {
-                $sso = proxmoxreseller_apiCall($params, 'POST', "/vms/{$uuid}/sso-link");
+                $sso = proxmoxreseller_apiCall($params, 'POST', "/vms/{$uuid}/sso-link", ['for_client' => true]);
                 $candidate = (string) ($sso['data']['url'] ?? '');
-                if (stripos($candidate, 'https://') === 0) {
+                if (proxmoxreseller_isCustomPortalUrl($params, $candidate)) {
                     $ssoUrl = $candidate;
                 }
             } catch (Throwable) {
@@ -457,8 +625,11 @@ function proxmoxreseller_ClientArea(array $params): array
                 'root_password' => $rootPassword,
                 'ssh_command' => $sshCommand,
                 'custom_panel_eligible' => $customPanelEligible,
+                'portal_url' => $portalUrl,
+                'panel_email' => $panelEmail,
+                'panel_password' => $panelPassword,
                 'sso_url' => $ssoUrl,
-                'service_id' => (int) ($params['serviceid'] ?? 0),
+                'service_id' => $serviceId,
                 'error' => '',
             ],
         ];

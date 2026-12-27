@@ -36,7 +36,18 @@
         </div>
         <div class="rounded border border-neutral/20 p-3">
             <div class="text-xs opacity-70">Root Password</div>
-            <div class="mt-0.5 font-mono text-sm">{{ $rootPassword !== '' ? $rootPassword : 'Unavailable' }}</div>
+            <div class="mt-0.5 flex items-center gap-2 font-mono text-sm">
+                @if($rootPassword !== '')
+                    <span id="pmr-root-pw-{{ $service->id }}" data-masked="1" data-value="{{ $rootPassword }}">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span>
+                    <button
+                        type="button"
+                        class="rounded border border-neutral/30 px-2 py-0.5 text-xs hover:bg-neutral/10"
+                        onclick="var el=document.getElementById('pmr-root-pw-{{ $service->id }}');if(el.getAttribute('data-masked')==='1'){el.textContent=el.getAttribute('data-value');el.setAttribute('data-masked','0');this.textContent='Hide';}else{el.innerHTML='&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;';el.setAttribute('data-masked','1');this.textContent='Show';}"
+                    >Show</button>
+                @else
+                    <span class="opacity-70">Unavailable</span>
+                @endif
+            </div>
         </div>
     </div>
 
@@ -47,12 +58,73 @@
         </div>
     @endif
 
-    @if(!empty($customPanelEligible) && !empty($ssoUrl) && str_starts_with($ssoUrl, 'https://'))
-        <div class="pt-1">
-            <a href="{{ $ssoUrl }}" target="_blank" rel="noopener noreferrer"
-               class="inline-flex items-center rounded bg-primary px-4 py-2 text-sm font-medium text-white">
-                Open VPS Control Panel (SSO)
-            </a>
+    @if(!empty($customPanelEligible))
+        <div class="rounded border border-primary/30 bg-primary/5 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h4 class="text-sm font-semibold">Custom VPS Control Panel Login</h4>
+                    <p class="text-xs opacity-75">Manage power, console, reinstall, and snapshots on your provider&apos;s white-label VPS panel.</p>
+                </div>
+                @if(!empty($portalUrl))
+                    <a href="{{ $portalUrl }}" target="_blank" rel="noopener noreferrer" class="text-xs font-mono underline">
+                        {{ $portalUrl }}
+                    </a>
+                @endif
+            </div>
+
+            @if(!empty($portalUrl))
+                <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div class="rounded border border-neutral/20 p-3">
+                        <div class="text-xs opacity-70">Panel Login Email</div>
+                        <div class="mt-0.5 font-mono text-sm">{{ !empty($panelEmail) ? $panelEmail : 'Click Reset Panel Password to provision' }}</div>
+                    </div>
+                    <div class="rounded border border-neutral/20 p-3">
+                        <div class="text-xs opacity-70">Panel Login Password</div>
+                        <div class="mt-0.5 flex items-center gap-2 font-mono text-sm">
+                            @if(!empty($panelPassword))
+                                <span id="pmr-panel-pw-{{ $service->id }}" data-masked="1" data-value="{{ $panelPassword }}">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span>
+                                <button
+                                    type="button"
+                                    class="rounded border border-neutral/30 px-2 py-0.5 text-xs hover:bg-neutral/10"
+                                    onclick="var el=document.getElementById('pmr-panel-pw-{{ $service->id }}');if(el.getAttribute('data-masked')==='1'){el.textContent=el.getAttribute('data-value');el.setAttribute('data-masked','0');this.textContent='Hide';}else{el.innerHTML='&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;';el.setAttribute('data-masked','1');this.textContent='Show';}"
+                                >Show</button>
+                            @else
+                                <span class="text-xs opacity-75">Not stored yet — click Reset Panel Password</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                        type="button"
+                        wire:click="goto('openControlPanel')"
+                        class="inline-flex cursor-pointer items-center rounded bg-primary px-4 py-2 text-sm font-medium text-white"
+                    >
+                        Open Custom Panel (SSO)
+                    </button>
+                    <a
+                        href="{{ $portalUrl }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center rounded border border-neutral/30 px-4 py-2 text-sm font-medium"
+                    >
+                        Panel Login Page
+                    </a>
+                    <button
+                        type="button"
+                        wire:click="goto('resetPanelPassword')"
+                        wire:confirm="Generate a new password for your Custom VPS Panel account? Active panel sessions will be signed out."
+                        class="inline-flex cursor-pointer items-center rounded border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-medium text-amber-300"
+                    >
+                        Reset Panel Password
+                    </button>
+                </div>
+            @else
+                <div class="rounded border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-300">
+                    Your provider&apos;s custom VPS panel domain is not active yet. Ask your provider to add and verify their custom domain under <strong>Reseller Hub &rarr; Custom Panel &amp; Domains</strong>.
+                </div>
+            @endif
         </div>
     @endif
 </div>

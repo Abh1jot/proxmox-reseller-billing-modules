@@ -19,6 +19,8 @@ final class ProxmoxResellerApiClient
 {
     private readonly string $baseUrl;
 
+    private readonly string $panelHost;
+
     public function __construct(
         string $panelHostOrUrl,
         private readonly string $apiKey,
@@ -29,7 +31,37 @@ final class ProxmoxResellerApiClient
         if ($host === '' || preg_match('/^[a-zA-Z0-9.-]+(?::[0-9]{1,5})?\z/', $host) !== 1) {
             throw new RuntimeException('Invalid Proxmox Manager panel hostname.');
         }
+        $this->panelHost = strtolower((string) preg_replace('/:\d+\z/', '', $host));
         $this->baseUrl = "https://{$host}/extensions/proxmox-manager-reseller/api/reseller/v1";
+    }
+
+    public function isCustomPortalUrl(string $url): bool
+    {
+        $trimmed = trim($url);
+        if ($trimmed === '' || stripos($trimmed, 'https://') !== 0) {
+            return false;
+        }
+        $host = strtolower((string) parse_url($trimmed, PHP_URL_HOST));
+        $path = (string) parse_url($trimmed, PHP_URL_PATH);
+        if ($host === '' || $host === $this->panelHost) {
+            return false;
+        }
+
+        return ! str_starts_with($path, '/extensions/proxmox-manager-reseller/portal/preview');
+    }
+
+    /** @return array<string, mixed> */
+    public function resetClientPassword(string $vmUuid, string $mode = 'generate', ?string $clientEmail = null, ?string $clientName = null): array
+    {
+        $payload = ['mode' => $mode, 'send_email' => true];
+        if ($clientEmail !== null && trim($clientEmail) !== '') {
+            $payload['client_email'] = trim($clientEmail);
+        }
+        if ($clientName !== null && trim($clientName) !== '') {
+            $payload['client_name'] = trim($clientName);
+        }
+
+        return $this->request('POST', '/vms/'.rawurlencode($vmUuid).'/client-password/reset', $payload);
     }
 
     /** @return array<string, mixed> */
@@ -155,10 +187,10 @@ final class ProxmoxResellerApiClient
             return null;
         }
         try {
-            $sso = $this->request('POST', '/vms/'.rawurlencode($vmUuid).'/sso-link');
+            $sso = $this->request('POST', '/vms/'.rawurlencode($vmUuid).'/sso-link', ['for_client' => true]);
             $url = (string) ($sso['data']['url'] ?? '');
 
-            return stripos($url, 'https://') === 0 ? $url : null;
+            return $this->isCustomPortalUrl($url) ? $url : null;
         } catch (RuntimeException) {
             return null;
         }
@@ -185,9 +217,9 @@ final class ProxmoxResellerApiClient
         $ssoUrl = null;
         if ($eligible) {
             try {
-                $sso = $this->request('POST', '/vms/'.rawurlencode($vmUuid).'/sso-link');
+                $sso = $this->request('POST', '/vms/'.rawurlencode($vmUuid).'/sso-link', ['for_client' => true]);
                 $url = (string) ($sso['data']['url'] ?? '');
-                $ssoUrl = stripos($url, 'https://') === 0 ? $url : null;
+                $ssoUrl = $this->isCustomPortalUrl($url) ? $url : null;
             } catch (RuntimeException) {
                 $ssoUrl = null;
             }
@@ -212,7 +244,9 @@ final class ProxmoxResellerApiClient
             'ssh_command' => $data['ssh_command'] ?? ($ip !== '' ? 'ssh '.($data['login_username'] ?? 'root').'@'.$ip : null),
             'custom_panel_eligible' => $eligible,
             'tier_label' => $eligible ? 'Custom Panel Tier' : 'API-Only / Standard Reseller Tier',
-            'portal_url' => $eligible ? ($data['portal_url'] ?? null) : null,
+            'portal_url' => ($eligible && $this->isCustomPortalUrl((string) ($data['portal_url'] ?? ''))) ? (string) $data['portal_url'] : null,
+            'client_uuid' => $eligible ? ($data['client_uuid'] ?? null) : null,
+            'client_email' => $eligible ? ($data['client_email'] ?? null) : null,
             'sso_url' => $ssoUrl,
         ];
     }

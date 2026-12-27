@@ -27,7 +27,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Proxmox Manager Reseller',
     description: 'Resell Proxmox VPS plans from PteroVirt with a live reseller-plan dropdown, API-Only & Custom Panel SSO modes, 24–48h manual IP handling, and HMAC vm.ip_assigned webhooks.',
-    version: '1.0.3',
+    version: '1.0.5',
     author: 'PteroVirt',
     url: 'https://builtbybit.com/resources/pterovirt.146050/',
 )]
@@ -122,9 +122,9 @@ class ProxmoxReseller extends Server
                 $cpu = (int) ($plan['cpu_cores'] ?? 0);
                 $ramGb = round(((int) ($plan['memory_mb'] ?? 0)) / 1024, 1);
                 $diskGb = (int) ($plan['disk_gb'] ?? 0);
-                $currency = strtoupper((string) ($plan['currency'] ?? 'USD'));
+                $currency = strtoupper((string) ($plan['currency'] ?? ''));
                 $monthlyCents = $plan['your_cycle_prices_cents']['monthly'] ?? null;
-                $priceTag = is_numeric($monthlyCents) ? sprintf(' — %s %.2f/mo', $currency, ((int) $monthlyCents) / 100) : '';
+                $priceTag = is_numeric($monthlyCents) ? sprintf(' — %s%.2f/mo', $currency !== '' ? $currency.' ' : '', ((int) $monthlyCents) / 100) : '';
                 $planOptions[$uuid] = sprintf('%s (%d vCPU / %.1f GB RAM / %d GB Disk)%s', $name, $cpu, $ramGb, $diskGb, $priceTag);
             }
             if ($planOptions === []) {
@@ -245,6 +245,12 @@ class ProxmoxReseller extends Server
         $ipStatus = (string) ($data['ip_allocation_status'] ?? ($ip !== '' ? 'assigned' : 'pending_manual'));
         $ipNote = (string) ($data['ip_allocation_note'] ?? ($ip === '' ? 'IP address is pending manual assignment and will be assigned within 24–48 hours. If it is not assigned after 48 hours, please contact the support team.' : ''));
         $customPanelEligible = $mode !== 'api_only' && ! empty($data['custom_panel_eligible']);
+        $clientObj = is_array($data['client'] ?? null) ? $data['client'] : [];
+        $rawPortalUrl = trim((string) ($data['portal_url'] ?? $clientObj['portal_url'] ?? ''));
+        $portalUrl = ($customPanelEligible && $this->client()->isCustomPortalUrl($rawPortalUrl)) ? $rawPortalUrl : '';
+        $panelEmail = $customPanelEligible ? trim((string) ($clientObj['email'] ?? $data['client_email'] ?? $clientEmail)) : '';
+        $panelPassword = $customPanelEligible ? (string) ($clientObj['generated_password'] ?? '') : '';
+        $clientUuid = $customPanelEligible ? trim((string) ($clientObj['uuid'] ?? $data['client_uuid'] ?? '')) : '';
 
         $this->saveProperty($service, 'pmr_vm_uuid', 'VM UUID', $vmUuid);
         $this->saveProperty($service, 'pmr_ip', 'IP Address', $ip);
@@ -252,8 +258,15 @@ class ProxmoxReseller extends Server
         $this->saveProperty($service, 'pmr_ip_allocation_status', 'IP Status', $ipStatus);
         $this->saveProperty($service, 'pmr_ip_allocation_note', 'IP Allocation Note', $ipNote);
         $this->saveProperty($service, 'pmr_custom_panel_eligible', 'Custom Panel Eligible', $customPanelEligible ? '1' : '0');
-        if (! empty($data['portal_url'])) {
-            $this->saveProperty($service, 'pmr_portal_url', 'Portal URL', (string) $data['portal_url']);
+        $this->saveProperty($service, 'pmr_portal_url', 'Custom Panel URL', $portalUrl);
+        if ($clientUuid !== '') {
+            $this->saveProperty($service, 'pmr_client_uuid', 'Panel Client UUID', $clientUuid);
+        }
+        if ($panelEmail !== '') {
+            $this->saveProperty($service, 'pmr_client_email', 'Panel Login Email', $panelEmail);
+        }
+        if ($panelPassword !== '') {
+            $this->saveProperty($service, 'pmr_client_password', 'Panel Login Password', $panelPassword);
         }
 
         return [
@@ -311,8 +324,68 @@ class ProxmoxReseller extends Server
     }
 
     /**
-     * Client area actions: IP readout (with 24–48h pending fallback), SSH user, optional SSO button,
-     * and embedded access view showing live decrypted root password + SSH command.
+     * Native Paymenter action button: issues a fresh 60s SSO link strictly on the reseller's custom domain.
+     *
+     * @param  array<string, mixed>  $settings
+     * @param  array<string, mixed>  $properties
+     */
+    public function openControlPanel(Service $service, $settings, $properties): string
+    {
+        $vmUuid = trim((string) ($properties['pmr_vm_uuid'] ?? ''));
+        if ($vmUuid === '') {
+            throw new RuntimeException('VM UUID is missing for this service.');
+        }
+        $client = $this->client();
+        $sso = $client->issueSsoLink($vmUuid, forClient: true);
+        $url = trim((string) ($sso['data']['url'] ?? ''));
+        if (! $client->isCustomPortalUrl($url)) {
+            throw new RuntimeException('Custom VPS panel domain is not active yet. Ask your provider to verify their custom domain before using SSO.');
+        }
+
+        return $url;
+    }
+
+    /**
+     * Native Paymenter action button: rotates the client's isolated custom-panel password,
+     * revokes existing sessions, stores the new password for immediate display, and reloads the service view.
+     *
+     * @param  array<string, mixed>  $settings
+     * @param  array<string, mixed>  $properties
+     */
+    public function resetPanelPassword(Service $service, $settings, $properties): string
+    {
+        $vmUuid = trim((string) ($properties['pmr_vm_uuid'] ?? ''));
+        if ($vmUuid === '') {
+            throw new RuntimeException('VM UUID is missing for this service.');
+        }
+        $user = $service->user;
+        $fallbackEmail = trim((string) ($properties['pmr_client_email'] ?? ($user ? ($user->email ?? '') : '')));
+        $fallbackName = $user ? trim((string) ($user->name ?? trim(((string) ($user->first_name ?? '')).' '.((string) ($user->last_name ?? ''))))) : '';
+
+        $client = $this->client();
+        $res = $client->resetClientPassword($vmUuid, 'generate', $fallbackEmail, $fallbackName);
+        $data = is_array($res['data'] ?? null) ? $res['data'] : [];
+
+        if (! empty($data['client_uuid'])) {
+            $this->saveProperty($service, 'pmr_client_uuid', 'Panel Client UUID', (string) $data['client_uuid']);
+        }
+        if (! empty($data['email'])) {
+            $this->saveProperty($service, 'pmr_client_email', 'Panel Login Email', (string) $data['email']);
+        }
+        if (! empty($data['generated_password'])) {
+            $this->saveProperty($service, 'pmr_client_password', 'Panel Login Password', (string) $data['generated_password']);
+        }
+        $portalUrl = trim((string) ($data['portal_url'] ?? ''));
+        if ($client->isCustomPortalUrl($portalUrl)) {
+            $this->saveProperty($service, 'pmr_portal_url', 'Custom Panel URL', $portalUrl);
+        }
+
+        return route('services.show', $service->id);
+    }
+
+    /**
+     * Client area actions: IP readout (with 24–48h pending fallback), SSH user,
+     * fresh on-click Custom Panel SSO redirect, and Reset Panel Password button.
      *
      * @param  array<string, mixed>  $settings
      * @param  array<string, mixed>  $properties
@@ -343,21 +416,48 @@ class ProxmoxReseller extends Server
         ];
 
         $vmUuid = trim((string) ($properties['pmr_vm_uuid'] ?? ''));
-        if ($eligible && $vmUuid !== '') {
+        $portalUrl = trim((string) ($properties['pmr_portal_url'] ?? ''));
+        $hasValidPortal = $portalUrl !== '' && $this->client()->isCustomPortalUrl($portalUrl);
+        if (
+            $mode !== 'api_only'
+            && $vmUuid !== ''
+            && (! array_key_exists('pmr_custom_panel_eligible', $properties) || ($eligible && ! $hasValidPortal))
+        ) {
             try {
-                $sso = $this->client()->issueSsoLink($vmUuid);
-                $url = (string) ($sso['data']['url'] ?? '');
-                if ($url !== '' && str_starts_with($url, 'https://')) {
-                    $actions[] = [
-                        'type' => 'button',
-                        'name' => 'control_panel',
-                        'label' => 'Open VPS Control Panel (SSO)',
-                        'url' => $url,
-                    ];
+                $creds = $this->client()->getCredentials($vmUuid);
+                $data = is_array($creds['data'] ?? null) ? $creds['data'] : [];
+                $eligible = ! empty($data['custom_panel_eligible']);
+                $this->saveProperty($service, 'pmr_custom_panel_eligible', 'Custom Panel Eligible', $eligible ? '1' : '0');
+                $apiPortalUrl = trim((string) ($data['portal_url'] ?? ''));
+                $portalUrl = ($eligible && $this->client()->isCustomPortalUrl($apiPortalUrl)) ? $apiPortalUrl : '';
+                $hasValidPortal = $portalUrl !== '';
+                $this->saveProperty($service, 'pmr_portal_url', 'Custom Panel URL', $portalUrl);
+                if ($eligible && ! empty($data['client_email'])) {
+                    $this->saveProperty($service, 'pmr_client_email', 'Panel Login Email', (string) $data['client_email']);
+                }
+                if ($eligible && ! empty($data['client_uuid'])) {
+                    $this->saveProperty($service, 'pmr_client_uuid', 'Panel Client UUID', (string) $data['client_uuid']);
                 }
             } catch (Throwable) {
-                // Keep page functional even if SSO token fetch fails temporarily
+                // Keep page functional even if credentials sync fails temporarily
             }
+        }
+
+        if ($eligible && $vmUuid !== '') {
+            if ($hasValidPortal) {
+                $actions[] = [
+                    'type' => 'button',
+                    'name' => 'control_panel',
+                    'label' => 'Open Custom Panel (SSO)',
+                    'function' => 'openControlPanel',
+                ];
+            }
+            $actions[] = [
+                'type' => 'button',
+                'name' => 'reset_panel_password',
+                'label' => 'Reset Panel Password',
+                'function' => 'resetPanelPassword',
+            ];
         }
 
         return $actions;
@@ -365,7 +465,7 @@ class ProxmoxReseller extends Server
 
     /**
      * Renders the client-area VPS details tab with live IP/root-password credentials,
-     * 24–48h pending banner, and optional Custom Panel SSO button.
+     * 24–48h pending banner, and Custom Panel login details (strictly custom domain, never main panel).
      *
      * @param  array<string, mixed>  $settings
      * @param  array<string, mixed>  $properties
@@ -382,12 +482,16 @@ class ProxmoxReseller extends Server
         $vmStatus = '';
         $ipAllocationNote = (string) ($properties['pmr_ip_allocation_note'] ?? '');
         $customPanelEligible = $mode !== 'api_only' && ($properties['pmr_custom_panel_eligible'] ?? '0') === '1';
-        $ssoUrl = '';
+        $client = $this->client();
+        $storedPortalUrl = trim((string) ($properties['pmr_portal_url'] ?? ''));
+        $portalUrl = ($customPanelEligible && $client->isCustomPortalUrl($storedPortalUrl)) ? $storedPortalUrl : '';
+        $panelEmail = trim((string) ($properties['pmr_client_email'] ?? ''));
+        $panelPassword = (string) ($properties['pmr_client_password'] ?? '');
         $errorMessage = '';
 
         if ($vmUuid !== '') {
             try {
-                $creds = $this->client()->getCredentials($vmUuid);
+                $creds = $client->getCredentials($vmUuid);
                 $data = is_array($creds['data'] ?? null) ? $creds['data'] : [];
                 $freshIp = trim((string) ($data['primary_ipv4'] ?? $data['ip_address'] ?? $data['primary_ipv6'] ?? ''));
                 if ($freshIp !== '') {
@@ -402,17 +506,21 @@ class ProxmoxReseller extends Server
                 $vmStatus = (string) ($data['status'] ?? '');
                 $ipAllocationNote = (string) ($data['ip_allocation_note'] ?? $ipAllocationNote);
                 $customPanelEligible = $mode !== 'api_only' && ! empty($data['custom_panel_eligible']);
+                $this->saveProperty($service, 'pmr_custom_panel_eligible', 'Custom Panel Eligible', $customPanelEligible ? '1' : '0');
 
                 if ($customPanelEligible) {
-                    try {
-                        $sso = $this->client()->issueSsoLink($vmUuid);
-                        $candidate = (string) ($sso['data']['url'] ?? '');
-                        if (str_starts_with($candidate, 'https://')) {
-                            $ssoUrl = $candidate;
-                        }
-                    } catch (Throwable) {
-                        $ssoUrl = '';
+                    $apiPortalUrl = trim((string) ($data['portal_url'] ?? ''));
+                    $portalUrl = $client->isCustomPortalUrl($apiPortalUrl) ? $apiPortalUrl : '';
+                    $this->saveProperty($service, 'pmr_portal_url', 'Custom Panel URL', $portalUrl);
+                    if (! empty($data['client_email'])) {
+                        $panelEmail = (string) $data['client_email'];
+                        $this->saveProperty($service, 'pmr_client_email', 'Panel Login Email', $panelEmail);
                     }
+                    if (! empty($data['client_uuid'])) {
+                        $this->saveProperty($service, 'pmr_client_uuid', 'Panel Client UUID', (string) $data['client_uuid']);
+                    }
+                } else {
+                    $portalUrl = '';
                 }
             } catch (Throwable $e) {
                 $errorMessage = $e->getMessage();
@@ -428,7 +536,9 @@ class ProxmoxReseller extends Server
             'vmStatus' => $vmStatus,
             'ipAllocationNote' => $ipAllocationNote,
             'customPanelEligible' => $customPanelEligible,
-            'ssoUrl' => $ssoUrl,
+            'portalUrl' => $portalUrl,
+            'panelEmail' => $panelEmail,
+            'panelPassword' => $panelPassword,
             'errorMessage' => $errorMessage,
         ]);
     }

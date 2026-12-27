@@ -16,6 +16,8 @@ final class ProxmoxResellerApiClient
 {
     private readonly string $baseUrl;
 
+    private readonly string $panelHost;
+
     public function __construct(
         string $panelHostOrUrl,
         private readonly string $apiKey,
@@ -26,7 +28,27 @@ final class ProxmoxResellerApiClient
         if ($host === '' || preg_match('/^[a-zA-Z0-9.-]+(?::[0-9]{1,5})?\z/', $host) !== 1) {
             throw new RuntimeException('Invalid Proxmox Manager panel hostname. Enter only the domain (e.g. panel.example.com).');
         }
+        $this->panelHost = strtolower((string) preg_replace('/:\d+\z/', '', $host));
         $this->baseUrl = "https://{$host}/extensions/proxmox-manager-reseller/api/reseller/v1";
+    }
+
+    /**
+     * Ensures end-client portal/SSO links point ONLY to the reseller's custom domain,
+     * never back to the main Pterodactyl panel preview URL.
+     */
+    public function isCustomPortalUrl(string $url): bool
+    {
+        $trimmed = trim($url);
+        if ($trimmed === '' || stripos($trimmed, 'https://') !== 0) {
+            return false;
+        }
+        $host = strtolower((string) parse_url($trimmed, PHP_URL_HOST));
+        $path = (string) parse_url($trimmed, PHP_URL_PATH);
+        if ($host === '' || $host === $this->panelHost) {
+            return false;
+        }
+
+        return ! str_starts_with($path, '/extensions/proxmox-manager-reseller/portal/preview');
     }
 
     /** @return array<string, mixed> */
@@ -128,9 +150,23 @@ final class ProxmoxResellerApiClient
     }
 
     /** @return array<string, mixed> */
-    public function issueSsoLink(string $vmUuid): array
+    public function issueSsoLink(string $vmUuid, bool $forClient = true): array
     {
-        return $this->request('POST', '/vms/'.rawurlencode($vmUuid).'/sso-link');
+        return $this->request('POST', '/vms/'.rawurlencode($vmUuid).'/sso-link', ['for_client' => $forClient]);
+    }
+
+    /** @return array<string, mixed> */
+    public function resetClientPassword(string $vmUuid, string $mode = 'generate', ?string $clientEmail = null, ?string $clientName = null): array
+    {
+        $payload = ['mode' => $mode, 'send_email' => true];
+        if ($clientEmail !== null && trim($clientEmail) !== '') {
+            $payload['client_email'] = trim($clientEmail);
+        }
+        if ($clientName !== null && trim($clientName) !== '') {
+            $payload['client_name'] = trim($clientName);
+        }
+
+        return $this->request('POST', '/vms/'.rawurlencode($vmUuid).'/client-password/reset', $payload);
     }
 
     /**

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5 — 2026-12-27
+- **Custom Panel SSO Fix (Never Links to Main Panel):** All modules (`Paymenter v1 Server Extension`, `Paymenter Bridge`, `WHMCS`, `Blesta`) strictly reject main-panel or `/portal/preview/` URLs and link exclusively to the reseller's active verified custom domain (`https://<reseller-domain>`).
+- **Custom Panel Login Credentials & Reset Password Button:** Saves and displays the custom panel URL, login email, and masked login password (with Show/Hide toggle) on every client service page when Custom Panel Tier is enabled, plus a **Reset Panel Password** button (`POST /vms/{vmUuid}/client-password/reset`).
+- **Paymenter Native On-Click SSO:** `Open Custom Panel (SSO)` and `Reset Panel Password` now use native Paymenter `function` buttons (`openControlPanel`, `resetPanelPassword`) so SSO tokens are minted fresh on click instead of expiring after 60s.
+
 ## 1.0.4 — 2026-12-27
 - **Fixed ZIP permissions (`0644` Unix mode)** in `scripts/build-releases.php` so extracted modules are immediately readable by `www-data` / web servers even when unzipped as `root` (fixes Paymenter v1 not discovering `ProxmoxReseller` under Servers).
 - Added **one-line clone, install, permissions, and cache-clear commands** to `README.md`, `paymenter/README.md`, `whmcs/README.md`, and `blesta/README.md`.
