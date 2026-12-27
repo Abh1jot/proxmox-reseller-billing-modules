@@ -2,6 +2,12 @@
 
 Automated credit-backed VPS reselling module for **Blesta** powered by **[PteroVirt (Proxmox Manager)](https://builtbybit.com/resources/pterovirt.146050/)** and its Reseller Addon (`pmr_` API).
 
+## One-Line Clone & Install Command
+
+```bash
+git clone --depth 1 https://github.com/Abh1jot/proxmox-reseller-billing-modules.git /tmp/pmr-bm && rm -rf /var/www/blesta/components/modules/proxmox_reseller && cp -r /tmp/pmr-bm/blesta/components/modules/proxmox_reseller /var/www/blesta/components/modules/ && rm -rf /tmp/pmr-bm && chown -R www-data:www-data /var/www/blesta/components/modules/proxmox_reseller && find /var/www/blesta/components/modules/proxmox_reseller -type d -exec chmod 755 {} + && find /var/www/blesta/components/modules/proxmox_reseller -type f -exec chmod 644 {} +
+```
+
 ## Installation
 
 1. Upload `components/modules/proxmox_reseller/` into your Blesta installation:

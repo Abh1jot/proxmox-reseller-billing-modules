@@ -2,6 +2,12 @@
 
 Automated credit-backed VPS reselling module for **WHMCS** powered by **[PteroVirt (Proxmox Manager)](https://builtbybit.com/resources/pterovirt.146050/)** and its Reseller Addon (`pmr_` API).
 
+## One-Line Clone & Install Command
+
+```bash
+git clone --depth 1 https://github.com/Abh1jot/proxmox-reseller-billing-modules.git /tmp/pmr-bm && rm -rf /var/www/whmcs/modules/servers/proxmoxreseller && cp -r /tmp/pmr-bm/whmcs/modules/servers/proxmoxreseller /var/www/whmcs/modules/servers/ && rm -rf /tmp/pmr-bm && chown -R www-data:www-data /var/www/whmcs/modules/servers/proxmoxreseller && find /var/www/whmcs/modules/servers/proxmoxreseller -type d -exec chmod 755 {} + && find /var/www/whmcs/modules/servers/proxmoxreseller -type f -exec chmod 644 {} +
+```
+
 ## Installation
 
 1. Upload `modules/servers/proxmoxreseller/` into your WHMCS root:

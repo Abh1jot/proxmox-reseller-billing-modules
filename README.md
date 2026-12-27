@@ -13,6 +13,25 @@ Official public billing panel modules for **[PteroVirt (Proxmox Manager)](https:
 
 Download the latest ready-to-upload `.zip` archives from the **Releases** tab on GitHub (automatically built and updated on every push to `main`).
 
+## One-Line Clone & Install Commands
+
+**Paymenter v1 Server Extension** (run on your Paymenter server — sets `www-data` ownership & clears caches):
+```bash
+git clone --depth 1 https://github.com/Abh1jot/proxmox-reseller-billing-modules.git /tmp/pmr-bm && rm -rf /var/www/paymenter/extensions/Servers/ProxmoxReseller && cp -r /tmp/pmr-bm/paymenter/extensions/Servers/ProxmoxReseller /var/www/paymenter/extensions/Servers/ && rm -rf /tmp/pmr-bm && chown -R www-data:www-data /var/www/paymenter/extensions/Servers/ProxmoxReseller && find /var/www/paymenter/extensions/Servers/ProxmoxReseller -type d -exec chmod 755 {} + && find /var/www/paymenter/extensions/Servers/ProxmoxReseller -type f -exec chmod 644 {} + && cd /var/www/paymenter && php artisan optimize:clear
+```
+
+**WHMCS Server Module:**
+```bash
+git clone --depth 1 https://github.com/Abh1jot/proxmox-reseller-billing-modules.git /tmp/pmr-bm && cp -r /tmp/pmr-bm/whmcs/modules/servers/proxmoxreseller /var/www/whmcs/modules/servers/ && rm -rf /tmp/pmr-bm && chown -R www-data:www-data /var/www/whmcs/modules/servers/proxmoxreseller && find /var/www/whmcs/modules/servers/proxmoxreseller -type d -exec chmod 755 {} + && find /var/www/whmcs/modules/servers/proxmoxreseller -type f -exec chmod 644 {} +
+```
+
+**Blesta Server Module:**
+```bash
+git clone --depth 1 https://github.com/Abh1jot/proxmox-reseller-billing-modules.git /tmp/pmr-bm && cp -r /tmp/pmr-bm/blesta/components/modules/proxmox_reseller /var/www/blesta/components/modules/ && rm -rf /tmp/pmr-bm && chown -R www-data:www-data /var/www/blesta/components/modules/proxmox_reseller && find /var/www/blesta/components/modules/proxmox_reseller -type d -exec chmod 755 {} + && find /var/www/blesta/components/modules/proxmox_reseller -type f -exec chmod 644 {} +
+```
+
+*(Adjust `/var/www/paymenter`, `/var/www/whmcs`, `/var/www/blesta`, or `www-data` if your panel path or web server user differs.)*
+
 ---
 
 ## Important: Not Pterodactyl v2 Application API

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 — 2026-12-27
+- **Fixed ZIP permissions (`0644` Unix mode)** in `scripts/build-releases.php` so extracted modules are immediately readable by `www-data` / web servers even when unzipped as `root` (fixes Paymenter v1 not discovering `ProxmoxReseller` under Servers).
+- Added **one-line clone, install, permissions, and cache-clear commands** to `README.md`, `paymenter/README.md`, `whmcs/README.md`, and `blesta/README.md`.
+
 ## 1.0.3 — 2026-12-26
 - **Paymenter v1 Server Extension (`paymenter/extensions/Servers/ProxmoxReseller/`):**
   - Added full standalone Paymenter v1 **Server Extension** extending `App\Classes\Extension\Server` (`extensions/Servers/ProxmoxReseller/ProxmoxReseller.php`).

@@ -6,6 +6,23 @@ Includes **all three** components for Paymenter v1 VPS reselling with **[PteroVi
 2. **Host Credit Bridge (`extensions/Others/ProxmoxResellerBridge/Http/Controllers/CreditBridgeController.php`)** — optional HMAC-SHA256 signed API (`/api/extensions/proxmox-reseller-bridge/v1/credits/{balance,transactions}`) used by Proxmox Manager to verify currency-scoped balances and atomically debit/refund reseller credits (Paymenter v1.2+ Admin API works without this!).
 3. **Reusable API Client (`extensions/Others/ProxmoxResellerBridge/Services/ProxmoxResellerApiClient.php`)** — optional PHP client for custom Paymenter automations.
 
+## One-Line Clone & Enable Commands
+
+**Install Server Extension (`extensions/Servers/ProxmoxReseller/`):**
+```bash
+git clone --depth 1 https://github.com/Abh1jot/proxmox-reseller-billing-modules.git /tmp/pmr-bm && rm -rf /var/www/paymenter/extensions/Servers/ProxmoxReseller && cp -r /tmp/pmr-bm/paymenter/extensions/Servers/ProxmoxReseller /var/www/paymenter/extensions/Servers/ && rm -rf /tmp/pmr-bm && chown -R www-data:www-data /var/www/paymenter/extensions/Servers/ProxmoxReseller && find /var/www/paymenter/extensions/Servers/ProxmoxReseller -type d -exec chmod 755 {} + && find /var/www/paymenter/extensions/Servers/ProxmoxReseller -type f -exec chmod 644 {} + && cd /var/www/paymenter && php artisan optimize:clear
+```
+
+*(Optional — host admin only)* **Install Credit Bridge (`extensions/Others/ProxmoxResellerBridge/`):**
+```bash
+git clone --depth 1 https://github.com/Abh1jot/proxmox-reseller-billing-modules.git /tmp/pmr-bm && rm -rf /var/www/paymenter/extensions/Others/ProxmoxResellerBridge && cp -r /tmp/pmr-bm/paymenter/extensions/Others/ProxmoxResellerBridge /var/www/paymenter/extensions/Others/ && cp /tmp/pmr-bm/paymenter/extensions/Others/ProxmoxResellerBridge/config/proxmox_reseller_bridge.php /var/www/paymenter/config/ && rm -rf /tmp/pmr-bm && chown -R www-data:www-data /var/www/paymenter/extensions/Others/ProxmoxResellerBridge && find /var/www/paymenter/extensions/Others/ProxmoxResellerBridge -type d -exec chmod 755 {} + && find /var/www/paymenter/extensions/Others/ProxmoxResellerBridge -type f -exec chmod 644 {} + && cd /var/www/paymenter && php artisan optimize:clear
+```
+
+**Fix permissions if already unzipped as `root` (and not showing under Servers):**
+```bash
+chown -R www-data:www-data /var/www/paymenter/extensions/Servers/ProxmoxReseller && find /var/www/paymenter/extensions/Servers/ProxmoxReseller -type d -exec chmod 755 {} + && find /var/www/paymenter/extensions/Servers/ProxmoxReseller -type f -exec chmod 644 {} + && cd /var/www/paymenter && php artisan optimize:clear
+```
+
 ## Quick Setup — Paymenter v1 Server Extension (`extensions/Servers/ProxmoxReseller/`)
 
 1. Copy `extensions/Servers/ProxmoxReseller/` into `<paymenter>/extensions/Servers/ProxmoxReseller/`.

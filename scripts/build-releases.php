@@ -53,6 +53,7 @@ foreach ($targets as $archiveName => $entries) {
         $full = $root.'/'.$entry;
         if (is_file($full)) {
             $zip->addFile($full, $entry);
+            $zip->setExternalAttributesName($entry, ZipArchive::OPSYS_UNIX, (0100644 << 16));
             $fileCount++;
             continue;
         }
@@ -73,6 +74,7 @@ foreach ($targets as $archiveName => $entries) {
                 continue;
             }
             $zip->addFile($abs, $rel);
+            $zip->setExternalAttributesName($rel, ZipArchive::OPSYS_UNIX, (0100644 << 16));
             $fileCount++;
         }
     }
